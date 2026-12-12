@@ -1,0 +1,79 @@
+.timeline {
+  --accent:#ffac66;
+  position:relative; width:100%; padding:7px 11px 8px; border-radius:17px; color:var(--subtle);
+  background:linear-gradient(140deg,#211815a6,#1a1412a6); box-shadow:inset 0 0 0 1px #fff1,0 1px #fff1;
+  font-variant-numeric:tabular-nums;
+  button { height:34px; border-radius:20px; font-size:13px }
+  button:disabled { opacity:.45 }
+  .transport { display:flex; align-items:center; gap:6px; margin-bottom:5px }
+  .listen { width:34px; background:var(--blue); color:#39271d }
+  .listen svg { width:18px; fill:currentColor }
+  .rewind,.replace { width:30px }
+  .replace svg { width:21px }
+  time { color:#fff6e9; font-weight:550; font-size:15px }
+  small { color:#b59b8a; font-size:12px; font-weight:400 }
+  .mark { margin-left:auto; padding-inline:15px; color:#241609; background:var(--accent); font-weight:650 }
+  .mark:active:enabled { background:white }
+  .strip {
+    position:relative; overflow:hidden; height:70px; cursor:grab; touch-action:none; -webkit-touch-callout:none;
+    border-radius:8px; background:#140e0c7a;
+    &.dragging { cursor:grabbing }
+  }
+  .rail { position:absolute; inset:0 0 0 50%; will-change:transform }
+  .rail:before {
+    content:""; position:absolute; top:0; left:-1200px; width:2400px; height:4px;
+    background:repeating-linear-gradient(90deg,#ffeddc35 0 1px,transparent 1px 22px);
+    background-position:12px 0;
+  }
+  .tick,.note,.flag { position:absolute; transform:translateX(-50%); font-style:normal }
+  .tick { top:5px; font-size:10px; font-weight:400; color:#bda597; white-space:nowrap }
+  .note { bottom:4px; display:grid; justify-items:center; gap:4px; color:#fff4e3; min-width:18px }
+  .note i { width:5px; border-radius:2px; background:#e4bd92; box-shadow:-4px 2px #ca975835,4px 2px #ca975835 }
+  .note b { z-index:1; font-size:13px; line-height:16px; text-shadow:0 0 3px #1c1411 }
+  .note.near i { height:7px !important; position:absolute; bottom:37px }
+  .note.high b { transform:translateY(-17px) }
+  .note.current b { color:#ffe0b1; background:#71411d; padding-inline:3px; border-radius:4px }
+  .note.current i { background:var(--accent) }
+  .flag { width:2px; height:100%; background:#98dcca; opacity:.95 }
+  .flag:before { content:""; position:absolute; border:6px solid transparent; border-left:9px solid #98dcca }
+  .needle { position:absolute; left:50%; top:0; bottom:0; width:2px; margin-left:-1px; pointer-events:none;
+    background:linear-gradient(var(--accent) 55%,#ffac6622 72%); box-shadow:0 0 9px #f597413d }
+  .needle:after { content:""; position:absolute; left:-5px; border:6px solid transparent; border-top:8px solid var(--accent) }
+  .overview { height:22px; display:grid; align-items:center; position:relative; margin-inline:5px }
+  .overview input { width:calc(100% + 10px); margin:0 -5px; accent-color:var(--accent); height:20px; touch-action:none }
+  .overview input::-webkit-slider-runnable-track { height:4px; border-radius:4px; background:#ffffff24 }
+  .overview input::-webkit-slider-thumb { margin-top:-5.5px }
+  .overview i { position:absolute; top:4px; height:13px; width:2px; pointer-events:none; background:#9aeed9; box-shadow:0 0 1px #263334 }
+  .versions,.switch,.markers div { display:flex; align-items:center; justify-content:space-between }
+  .switch { background:#ffffff0c; padding:2px; border-radius:25px }
+  .switch button { padding:0 13px; height:30px; font-size:12px }
+  [aria-pressed=true] { background:#886245; color:white; box-shadow:0 1px 4px #0003 }
+  .help { display:grid; place-items:center; height:34px; font-size:12px; color:#cdb29c }
+  .manage { font-size:12px; padding-inline:6px; gap:3px; color:#a4e0ce }
+  .manage svg { width:14px }
+  .markers { max-height:140px; overflow:auto; margin-top:5px }
+  .markers div { border-top:1px solid #fff1 }
+  .markers button { padding:0 10px; height:40px }
+  .markers button + button { color:#ffb599 }
+}
+@media (max-width:540px), (max-height:540px) {
+  .timeline {
+    padding-inline:8px;
+    .transport { gap:3px }
+    .mark { padding:0 9px; gap:3px }
+    time { font-size:13px }
+    small { font-size:11px }
+    .switch button { padding-inline:8px }
+  }
+}
+@media (max-width:370px), (max-height:365px) {
+  .timeline {
+    .switch button { padding-inline:6px }
+    .manage { padding:0 }
+    .mark svg,small { display:none }
+  }
+}
+@media (max-height:675px) and (orientation:landscape) {
+  .timeline { padding-block:5px }
+  .timeline .transport { margin-bottom:2px }
+}
