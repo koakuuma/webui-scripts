@@ -1,4 +1,4 @@
-import { computed, onUnmounted, ref, shallowRef } from 'vue'
+import { computed, onUnmounted, ref, shallowReactive, shallowRef } from 'vue'
 import { duration, formatTake, markBounds, markSection, type Note } from './pad'
 
 export function clock(ms: number) {
@@ -13,6 +13,8 @@ export function useRecording() {
   const marks = shallowRef<number[]>([])
   const teaching = ref(false)
   const selectedMarks = computed(() => teaching.value ? marks.value : [])
+  const history = shallowReactive<{ marks: number[], teaching: boolean }[]>([])
+  const canUndo = computed(() => history.length > 0)
   const timer = ref('')
   const notice = ref('')
   let draft: Note[] = []
@@ -35,22 +37,39 @@ export function useRecording() {
   }
 
   function loadTake(notes: Note[], sections: number[] = []) {
+    history.length = 0
     saved.value = notes
     marks.value = sections
     teaching.value = !!sections.length
     notice.value = ''
   }
 
-  function mark(ms: number) {
-    const next = markSection(saved.value, marks.value, ms)
-    if (next === marks.value) return
+  // Marker edits replace the array. Keep its previous reference once per
+  // committed change, never for drag previews, taps or cursor movements.
+  function editMarks(next: number[], useTeaching: boolean) {
+    if (next.length === marks.value.length && next.every((ms, i) => ms === marks.value[i])) return
+    history.push({ marks: marks.value, teaching: teaching.value })
+    if (history.length > 100) history.shift()
     marks.value = next
-    teaching.value = true
+    teaching.value = useTeaching
+    notice.value = ''
+  }
+
+  function undoMark() {
+    const previous = history.pop()
+    if (!previous) return
+    marks.value = previous.marks
+    teaching.value = previous.teaching
+    notify('已撤销标记操作')
+  }
+
+  function mark(ms: number) {
+    editMarks(markSection(saved.value, marks.value, ms), true)
   }
 
   function removeMark(ms: number) {
-    marks.value = marks.value.filter(m => m !== ms)
-    if (!marks.value.length) teaching.value = false
+    const next = marks.value.filter(m => m !== ms)
+    editMarks(next, next.length > 0 && teaching.value)
   }
 
   function moveMark(at: number, target: number) {
@@ -58,8 +77,7 @@ export function useRecording() {
     if (index < 0 || !Number.isSafeInteger(target)) return
     const { min, max } = markBounds(saved.value, marks.value, index)
     if (target < min || target > max || target === at) return
-    marks.value = marks.value.map(m => m === at ? target : m)
-    teaching.value = true
+    editMarks(marks.value.map(m => m === at ? target : m), true)
   }
 
   function record(id: number, now: number) {
@@ -113,5 +131,5 @@ export function useRecording() {
     clearTimeout(timeout)
   })
   return { recording, saved, marks, teaching, selectedMarks, canShare, status,
-    record, toggle, copy, download, loadTake, mark, removeMark, moveMark }
+    record, toggle, copy, download, loadTake, mark, removeMark, moveMark, canUndo, undoMark }
 }

@@ -12,7 +12,9 @@
   .replace svg { width:21px }
   time { color:#fff6e9; font-weight:550; font-size:15px }
   small { color:#b59b8a; font-size:12px; font-weight:400 }
-  .mark { margin-left:auto; padding-inline:15px; color:#241609; background:var(--accent); font-weight:650 }
+  .undo { margin-left:auto; color:var(--blue); padding-inline:9px; background:#fff1 }
+  .undo svg { width:18px }
+  .mark { padding-inline:15px; color:#241609; background:var(--accent); font-weight:650 }
   .mark:active:enabled { background:white }
   .strip {
     position:relative; overflow:hidden; height:70px; cursor:grab; touch-action:none; -webkit-touch-callout:none;
@@ -88,6 +90,13 @@
     .mark-editor { gap:3px }
     .mark-editor button { padding-inline:4px }
     .mark-editor .locate { gap:3px }
+  }
+}
+@media (max-width:540px), (max-height:675px) and (orientation:landscape) {
+  .timeline {
+    .undo { padding:0; width:32px }
+    .undo span { display:none }
+    time small { display:none }
   }
 }
 @media (max-width:370px), (max-height:365px) {

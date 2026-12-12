@@ -11,6 +11,11 @@
         <svg viewBox="0 0 24 24"><path d="M5 5v14m14-14L8 12l11 7z"/></svg>
       </button>
       <time>{{ stamp(cursor) }} <small>/ {{ stamp(total) }}</small></time>
+      <button class="undo" :disabled="!canUndo && !movingFlag" @click="undo"
+        aria-label="撤销标记操作" aria-keyshortcuts="Control+Z Meta+Z" title="撤销标记操作 (Ctrl+Z / ⌘Z)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 10l6 6M3 10h12a5 5 0 0 1 0 10h-3"/></svg>
+        <span>撤销</span>
+      </button>
       <button class="mark" :disabled="!canMark" title="在中线处结束本节 (M)"
         @pointerdown.prevent="pressMark" @click="!$event.detail && emit('mark')">
         <svg viewBox="0 0 24 24"><path d="M5 21V4c5-4 9 4 15 0v10c-6 4-10-4-15 0"/></svg>
@@ -79,17 +84,17 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { afterTime, markBounds, type Note } from './pad'
 import { clock } from './useRecording'
 
 const props = defineProps<{
   notes: Note[], marks: number[], cursor: number, teaching: boolean,
-  playing: boolean, paused: boolean, canPlay: boolean, playLabel: string
+  playing: boolean, paused: boolean, canPlay: boolean, playLabel: string, canUndo: boolean
 }>()
 const emit = defineEmits<{
   play: [], seek: [ms: number], mark: [], remove: [ms: number], replace: [], version: [teaching: boolean]
-  adjust: [at: number, target: number]
+  adjust: [at: number, target: number], undo: []
 }>()
 const expanded = ref(false)
 const selected = ref(0)
@@ -176,6 +181,29 @@ const visible = computed(() => {
 })
 
 const drag = ref<{ pointer: number, x: number, at: number, tap: number, moved: boolean, preview?: number } | null>(null)
+const movingFlag = computed(() => drag.value?.preview !== undefined && drag.value.moved)
+
+function undo() {
+  if (movingFlag.value) {
+    drag.value = null
+    return
+  }
+  if (props.canUndo) emit('undo')
+}
+
+function undoShortcut(e: KeyboardEvent) {
+  if (e.defaultPrevented || e.isComposing || e.altKey || e.shiftKey || !(e.ctrlKey || e.metaKey)) return
+  if (e.key.toLowerCase() !== 'z' && e.code !== 'KeyZ') return
+  if (e.target instanceof HTMLElement &&
+      (e.target.isContentEditable || e.target.matches('textarea, input:not([type="range"])'))) return
+  if (!movingFlag.value && !props.canUndo) return
+  e.preventDefault()
+  if (!e.repeat) undo()
+}
+
+onMounted(() => window.addEventListener('keydown', undoShortcut))
+onUnmounted(() => window.removeEventListener('keydown', undoShortcut))
+
 function startDrag(e: PointerEvent) {
   if (e.button !== 0 || drag.value) return
   const strip = e.currentTarget as HTMLElement
