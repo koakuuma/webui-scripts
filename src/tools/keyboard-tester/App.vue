@@ -10,6 +10,7 @@
         title="打开 GitHub"
         @click="openGithub"
       ></button>
+      <ToolboxLink />
     </div>
 
     <section ref="viewportRef" class="keyboard-viewport" tabindex="-1" @pointerdown="focusViewport">
@@ -121,6 +122,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
+import ToolboxLink from '../../components/ToolboxLink.vue'
 import {
   allKeys,
   alphaRows,
@@ -284,6 +286,7 @@ const releaseKey = (code: string) => {
 }
 
 const handleKeydown = (event: KeyboardEvent) => {
+  if (event.target instanceof HTMLAnchorElement && event.key === 'Enter') return
   const { code } = event
 
   if (!(code in keyStates)) {

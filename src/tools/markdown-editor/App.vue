@@ -12,6 +12,7 @@
         <button class="window-dot close" type="button" aria-label="Save and close current file" @click="saveAndCloseCurrentFile"></button>
         <button class="window-dot minimize" type="button" aria-label="Open repository" @click="openProjectLink"></button>
         <button class="window-dot maximize" type="button" aria-label="Open repository in a new tab" @click="openProjectLink"></button>
+        <ToolboxLink @click.exact.prevent="returnToToolbox" />
       </div>
       <div class="titlebar-center">
         <span class="title-text">{{ titleText }}</span>

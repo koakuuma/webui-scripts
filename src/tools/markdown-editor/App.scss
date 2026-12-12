@@ -850,7 +850,7 @@
   .titlebar { grid-template-columns: auto minmax(0, 1fr) auto; padding: 0 8px; gap: 8px }
   .titlebar button:not(.window-dot) { padding: 9px 10px }
   .window-dot, .sidebar-splitter, .status-left span:first-child, .status-right span:first-child { display: none }
-  .files-toggle { display: block }
+  .files-toggle { display: block; order: 1 }
   .workbench { grid-template-columns: minmax(0, 1fr) }
   .sidebar { display: none }
   .sidebar.open, .backdrop {
@@ -868,4 +868,12 @@
   .markdown-preview :deep(h1) { font-size: 1.55em; margin-top: 0 }
   .editor-area { grid-template-rows: minmax(0, 1fr) }
   .editor-tabs { display: none }
+}
+
+@media (max-width: 480px) {
+  .titlebar { grid-template-columns: 1fr auto }
+  .titlebar-center { display: none }
+  .titlebar button:not(.window-dot) { padding-inline: 7px }
+  .editor-area { grid-template-rows: 32px minmax(0, 1fr) }
+  .editor-tabs { display: flex }
 }

@@ -1,5 +1,6 @@
 ﻿import { defineComponent, computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import DOMPurify from 'dompurify'
+import ToolboxLink from '../../components/ToolboxLink.vue'
 import MarkdownIt from 'markdown-it'
 import hljs from 'highlight.js'
 import * as monaco from 'monaco-editor'
@@ -10,6 +11,7 @@ import renderMathInElement from 'katex/dist/contrib/auto-render'
 
 export default defineComponent({
   name: 'MarkdownEditorApp',
+  components: { ToolboxLink },
   setup() {
 
 type MarkdownFileRecord = {
@@ -709,8 +711,15 @@ async function saveActiveFile() {
 }
 
 function flushChanges() {
-  for (const file of files.value) {
-    if (file.dirty) void saveFile(file)
+  return Promise.all(files.value.filter(file => file.dirty).map(saveFile))
+}
+
+async function returnToToolbox(event: MouseEvent) {
+  if (importing.value) return notify('正在导入文档，请稍后再返回')
+  const url = (event.currentTarget as HTMLAnchorElement).href
+  const saved = await flushChanges()
+  if (saved.every(Boolean) && !files.value.some(file => file.dirty)) {
+    window.location.assign(url)
   }
 }
 
@@ -1245,6 +1254,7 @@ watch(browserTitle, (value) => {
 }, { immediate: true })
 
     return {
+      returnToToolbox,
       backupInput, exportWorkspace, importWorkspace, importing, sidebarOpen, message, saveActiveFile,
       activePane,
       titleText,

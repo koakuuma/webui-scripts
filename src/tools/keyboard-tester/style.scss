@@ -57,8 +57,8 @@ body {
 
 .page-controls {
   position: absolute;
-  top: 18px;
-  left: 22px;
+  top: 12px;
+  left: 16px;
   z-index: 2;
   display: flex;
   align-items: center;
@@ -350,7 +350,8 @@ body {
     padding: 10px;
   }
 
-  .keyboard-viewport {
+}
 
-  }
+@media (max-height: 520px) {
+  .keyboard-tester { padding-top: 60px }
 }

@@ -1,5 +1,6 @@
 <template>
   <div class="app-container">
+    <ToolboxLink v-if="!isFullscreen" class="back-link" />
     <div class="play-button" @click="handlePlayClick"></div>
 
     <div class="description">
@@ -30,6 +31,7 @@
 
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
+import ToolboxLink from '../../components/ToolboxLink.vue'
 
 type BrowserKeyboardApi = {
   lock?: (keyCodes?: string[]) => Promise<void>
@@ -261,6 +263,12 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+.back-link {
+  position: fixed;
+  top: 12px;
+  left: 16px;
+}
+
 .app-container {
   width: 100%;
   height: 100%;
