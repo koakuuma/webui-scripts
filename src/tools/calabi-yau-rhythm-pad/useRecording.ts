@@ -1,5 +1,5 @@
 import { computed, onUnmounted, ref, shallowRef } from 'vue'
-import { duration, formatTake, markSection, type Note } from './pad'
+import { duration, formatTake, markBounds, markSection, type Note } from './pad'
 
 export function clock(ms: number) {
   const min = Math.floor(ms / 60000)
@@ -53,6 +53,15 @@ export function useRecording() {
     if (!marks.value.length) teaching.value = false
   }
 
+  function moveMark(at: number, target: number) {
+    const index = marks.value.indexOf(at)
+    if (index < 0 || !Number.isSafeInteger(target)) return
+    const { min, max } = markBounds(saved.value, marks.value, index)
+    if (target < min || target > max || target === at) return
+    marks.value = marks.value.map(m => m === at ? target : m)
+    teaching.value = true
+  }
+
   function record(id: number, now: number) {
     if (!recording.value) return
     if (!draft.length) {
@@ -104,5 +113,5 @@ export function useRecording() {
     clearTimeout(timeout)
   })
   return { recording, saved, marks, teaching, selectedMarks, canShare, status,
-    record, toggle, copy, download, loadTake, mark, removeMark }
+    record, toggle, copy, download, loadTake, mark, removeMark, moveMark }
 }

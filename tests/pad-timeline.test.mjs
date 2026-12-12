@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { afterTime, formatTake, markSection, parseRecording, parseTake } from '../src/tools/calabi-yau-rhythm-pad/pad.ts'
+import { afterTime, formatTake, markBounds, markSection, parseRecording, parseTake } from '../src/tools/calabi-yau-rhythm-pad/pad.ts'
 import { splitPhrases, usePractice } from '../src/tools/calabi-yau-rhythm-pad/usePractice.ts'
 
 const notes = parseTake('[0]1 [100]2 [0]（高）1 [1100]3 [200]4 [100]5')
@@ -28,6 +28,19 @@ test('markers use absolute times and move within a gap without creating empty se
   assert.equal(markSection(notes, marks, -10), marks)
   assert.equal(markSection(notes, marks, 1500), marks)
   assert.deepEqual(splitPhrases(notes, marks), [[1, 2, 9], [11], [12, 13]])
+})
+
+test('drag limits preserve adjacent sections and let a boundary cross notes', () => {
+  const marks = [0, 180, 1400]
+  assert.deepEqual(markBounds(notes, marks, 0), { min: 0, max: 99 })
+  assert.deepEqual(markBounds(notes, marks, 1), { min: 100, max: 1399 })
+  assert.deepEqual(markBounds(notes, marks, 2), { min: 1200, max: 1499 })
+  for (const ms of [100, 1199, 1200, 1399]) {
+    const moved = [0, ms, 1400]
+    assert.deepEqual(parseRecording(formatTake(notes, moved)).marks, moved)
+    assert.ok(splitPhrases(notes, moved).every(section => section.length > 0))
+  }
+  assert.deepEqual(markBounds(notes, [180], 0), { min: 0, max: 1499 })
 })
 
 test('text and file round trips preserve both versions, including simultaneous notes and leading silence', () => {

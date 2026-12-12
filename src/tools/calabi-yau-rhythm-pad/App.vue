@@ -84,7 +84,7 @@
       <footer v-else>
         <TakeTimeline v-if="canShare && !importing" :notes="saved" :marks="marks" :cursor="cursor"
           :teaching="teaching" :playing="playing" :paused="paused" :can-play="canPlay" :play-label="playLabel"
-          @play="togglePlay" @seek="seek" @mark="setMark" @remove="removeSection"
+          @play="togglePlay" @seek="seek" @mark="setMark" @remove="removeSection" @adjust="moveSection"
           @version="switchVersion" @replace="importing = true; clearStatus()" />
         <form v-else class="playbar" aria-label="导入演奏" @submit.prevent="acceptText">
           <input ref="picker" type="file" hidden accept=".txt,text/plain" @change="selectFile">
@@ -115,7 +115,7 @@ import { useRecording } from './useRecording'
 const { sound, lit, volume, loaded, error, retry, unlock, playing, paused, play, togglePause, stop,
   cursor, currentTime, seek } = useInstrument()
 const { recording, saved, marks, teaching, selectedMarks, canShare, status,
-  record, toggle, copy, download, loadTake, mark, removeMark } = useRecording()
+  record, toggle, copy, download, loadTake, mark, removeMark, moveMark } = useRecording()
 const { phrases, phrase, section, position, phase, beat, learning, missed, demo,
   begin, end, attempt, replay, pauseDemo } = usePractice(play, stop)
 const blocked = computed(() => playing.value || phase.value === 'paused')
@@ -158,7 +158,14 @@ function setMark() {
 
 function removeSection(at: number) {
   if (playing.value) stop()
+  clearStatus()
   removeMark(at)
+}
+
+function moveSection(at: number, target: number) {
+  if (playing.value) stop()
+  clearStatus()
+  moveMark(at, target)
 }
 
 function switchVersion(value: boolean) {

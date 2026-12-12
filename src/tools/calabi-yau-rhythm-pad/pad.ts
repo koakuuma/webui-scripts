@@ -40,6 +40,13 @@ export function markSection(notes: Note[], marks: number[], ms: number) {
   return [...other, time].sort((a, b) => a - b)
 }
 
+// Leave at least one note in each adjacent section. Equal timestamps stay together.
+export function markBounds(notes: Note[], marks: number[], index: number) {
+  const first = index === 0 ? 0 : afterTime(notes, marks[index - 1])
+  const last = index === marks.length - 1 ? notes.length - 1 : afterTime(notes, marks[index + 1]) - 1
+  return { min: notes[first].at, max: notes[last].at - 1 }
+}
+
 export function parseTake(text: string): Note[] {
   return parseRecording(text).notes
 }

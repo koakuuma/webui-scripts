@@ -34,11 +34,24 @@
   .note.high b { transform:translateY(-17px) }
   .note.current b { color:#ffe0b1; background:#71411d; padding-inline:3px; border-radius:4px }
   .note.current i { background:var(--accent) }
-  .flag { width:2px; height:100%; background:#98dcca; opacity:.95 }
-  .flag:before { content:""; position:absolute; border:6px solid transparent; border-left:9px solid #98dcca }
+  .flag {
+    width:30px; height:32px; top:0; align-items:flex-start; cursor:ew-resize;
+    border-radius:0; touch-action:none; color:#98dcca;
+    span {
+      margin-top:2px; min-width:20px; padding:0 3px; border-radius:5px;
+      font:700 11px/18px system-ui; background:#98dcca; color:#17251f;
+    }
+    &:after {
+      content:""; position:absolute; top:20px; width:10px; height:50px;
+      background:linear-gradient(currentColor,currentColor) center/2px 100% no-repeat;
+    }
+    &.selected { color:#52f1c1; z-index:2 }
+    &.selected span { background:#52f1c1; box-shadow:0 0 8px #52f1c14a }
+    &:active:enabled { transform:translateX(-50%) }
+  }
   .needle { position:absolute; left:50%; top:0; bottom:0; width:2px; margin-left:-1px; pointer-events:none;
     background:linear-gradient(var(--accent) 55%,#ffac6622 72%); box-shadow:0 0 9px #f597413d }
-  .needle:after { content:""; position:absolute; left:-5px; border:6px solid transparent; border-top:8px solid var(--accent) }
+  .needle:after { content:""; position:absolute; left:-5px; bottom:0; border:6px solid transparent; border-bottom:7px solid var(--accent) }
   .overview { height:22px; display:grid; align-items:center; position:relative; margin-inline:5px }
   .overview input { width:calc(100% + 10px); margin:0 -5px; accent-color:var(--accent); height:20px; touch-action:none }
   .overview input::-webkit-slider-runnable-track { height:4px; border-radius:4px; background:#ffffff24 }
@@ -51,8 +64,16 @@
   .help { display:grid; place-items:center; height:34px; font-size:12px; color:#cdb29c }
   .manage { font-size:12px; padding-inline:6px; gap:3px; color:#a4e0ce }
   .manage svg { width:14px }
+  .mark-editor {
+    display:flex; align-items:center; gap:5px; padding:2px 0 6px;
+    button { border-radius:10px; background:#fff1; font-size:12px; padding:0 10px; flex:1 }
+    .locate { padding:0 4px 0 0; background:transparent; color:#a6ebdc; justify-content:start }
+    b { display:grid; place-items:center; min-width:18px; height:18px; border-radius:5px; background:#52f1c1; color:#17251f }
+    .delete { color:#ffbaa9; background:#ea72551f }
+  }
   .markers { max-height:140px; overflow:auto; margin-top:5px }
   .markers div { border-top:1px solid #fff1 }
+  .markers .selected { color:#a4e0ce }
   .markers button { padding:0 10px; height:40px }
   .markers button + button { color:#ffb599 }
 }
@@ -64,6 +85,9 @@
     time { font-size:13px }
     small { font-size:11px }
     .switch button { padding-inline:8px }
+    .mark-editor { gap:3px }
+    .mark-editor button { padding-inline:4px }
+    .mark-editor .locate { gap:3px }
   }
 }
 @media (max-width:370px), (max-height:365px) {
@@ -71,9 +95,11 @@
     .switch button { padding-inline:6px }
     .manage { padding:0 }
     .mark svg,small { display:none }
+    .mark-editor button { font-size:11px; padding-inline:2px }
   }
 }
 @media (max-height:675px) and (orientation:landscape) {
   .timeline { padding-block:5px }
   .timeline .transport { margin-bottom:2px }
+  .timeline .mark-editor button { font-size:11px; padding-inline:2px }
 }
