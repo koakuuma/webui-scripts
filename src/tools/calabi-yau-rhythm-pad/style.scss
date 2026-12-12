@@ -122,7 +122,7 @@ input[type=search] {
 
 
 @media (min-width:651px) and (min-height:676px) {
-  .studio.editing { width:min(100%,clamp(492px,calc(122dvh - 367px),760px)); gap:12px; padding:16px }
+  .studio.editing { width:min(100%,clamp(460px,calc(122dvh - 376px),760px)); gap:10px; padding:16px }
 }
 @media (max-height:675px) and (orientation:landscape) {
   .studio.editing {
@@ -133,5 +133,11 @@ input[type=search] {
   }
 }
 @media (max-width:650px) and (orientation:portrait) {
-  .studio.editing { width:min(100%,max(280px,calc(105dvh - 335px))); gap:9px }
+  .studio.editing { width:min(100%,max(280px,calc(105dvh - 374px))); gap:9px }
+}
+@media (max-height:620px) and (orientation:portrait) {
+  .studio.editing {
+    h1,.learn svg { display:none }
+    .readout { order:0; width:auto; font-size:12px }
+  }
 }
