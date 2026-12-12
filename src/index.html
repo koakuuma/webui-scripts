@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WebUI 工具箱</title>
+  <link rel="stylesheet" href="./index.css">
+</head>
+<body>
+  <header><nav>
+    <span class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-5 9 5-9 5zM3 12l9 5 9-5M3 16l9 5 9-5"/></svg>WebUI</span>
+    <a href="https://github.com/koakuuma/webui-scripts" target="_blank" rel="noopener">GitHub
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg>
+    </a>
+  </nav></header>
+  <main>
+    <div class="heading">
+      <h1>工具箱</h1>
+      <label><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+        <input type="search" placeholder="搜索工具" aria-label="搜索工具"><kbd>/</kbd>
+      </label>
+    </div>
+    <section aria-label="全部工具"><!-- tools --></section>
+    <p id="empty" role="status" hidden>没有找到匹配的工具</p>
+  </main>
+  <script>
+    const input = document.querySelector('input')
+    const links = [...document.querySelectorAll('.tool')]
+    function filter() {
+      const term = input.value.toLowerCase().replace(/\s/g, '')
+      for (const a of links) {
+        const caption = a.querySelector('.caption').textContent
+        a.hidden = !(a.dataset.terms + caption).toLowerCase().replace(/\s/g, '').includes(term)
+      }
+      document.querySelector('#empty').hidden = links.some(a => !a.hidden)
+    }
+    input.addEventListener('input', filter)
+    window.addEventListener('pageshow', filter)
+    document.addEventListener('keydown', event => {
+      if (event.key === '/' && document.activeElement !== input && !event.ctrlKey && !event.metaKey) {
+        event.preventDefault()
+        input.focus()
+      }
+      if (event.key === 'Enter' && event.target === input && !event.isComposing) links.find(a => !a.hidden)?.click()
+    })
+  </script>
+</body>
+</html>

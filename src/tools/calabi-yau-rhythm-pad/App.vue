@@ -1,341 +1,131 @@
 <template>
-  <div class="rhythm-pad-app">
-    <header class="page-actions">
-      <button class="traffic-light close" type="button" aria-label="刷新页面" @click="reloadPage"></button>
-      <button class="traffic-light minimize" type="button" aria-label="打开 GitHub" @click="openGithub"></button>
-      <button class="traffic-light maximize" type="button" aria-label="打开 GitHub" @click="openGithub"></button>
-    </header>
-
-    <main class="stage-shell">
-      <section
-        class="pad-frame"
-        aria-label="Rhythm Pads"
-        @pointerup="endPointerSweep"
-        @pointercancel="endPointerSweep"
-        @lostpointercapture="endPointerSweep"
-      >
-        <button
-          v-for="pad in pads"
-          :key="pad.id"
-          type="button"
-          class="pad-tile"
-          :class="{
-            active: activePadId === pad.id,
-            hovered: hoveredPadId === pad.id
-          }"
-          @mouseenter="handlePadEnter(pad.id)"
-          @mouseleave="clearHover(pad.id)"
-          @focus="hoveredPadId = pad.id"
-          @blur="clearHover(pad.id)"
-          @pointerdown.prevent="handlePadPointerDown($event, pad.id)"
-          @pointerenter="handlePadEnter(pad.id)"
-          @pointerup="endPointerSweep"
-          @click.prevent
-        >
-          <span class="pad-index">{{ String(pad.index).padStart(2, '0') }}</span>
-          <strong>{{ pad.id }}</strong>
+  <main>
+    <section class="instrument" aria-label="卡拉彼丘 Pad 琴">
+      <header>
+        <div>
+          <a href="../" aria-label="返回工具箱">
+            <svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>
+          </a>
+          <h1>卡拉彼丘 <span>Pad 琴</span></h1>
+        </div>
+        <label>
+          <svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6m3-9q6 6 0 12"/></svg>
+          <input type="range" min="0" max="100" v-model.number="volume" aria-label="音量">
+        </label>
+      </header>
+      <div class="board" @pointermove="sweep" @lostpointercapture="end" @pointerup="end"
+        @pointercancel="end" @contextmenu.prevent>
+        <button v-for="(pad,i) in pads" :key="pad.id" :data-index="i" :aria-label="'Pad ' + pad.id"
+          :class="{ active: lit.has(i) }" :style="{ '--hue': 172 + i * 9 }"
+          @pointerdown.prevent="press($event,i)" @click="!$event.detail && play(i)">
+          <span>{{ pad.note }}</span><kbd>{{ pad.key }}</kbd>
+          <strong>Pad {{ pad.id }}</strong>
         </button>
-      </section>
-    </main>
-  </div>
+      </div>
+      <footer>
+        <button v-if="error" class="retry" @click="reload">音频加载失败，点此重试</button>
+        <span v-else role="status" :class="{ready: loaded === 16}">{{ loaded === 16 ? '就绪' : '加载中 ' + loaded + '/16' }}</span>
+        <a href="https://github.com/koakuuma/webui-scripts" target="_blank" rel="noopener">CALABI-YAU　/　RHYTHM PAD</a>
+      </footer>
+    </section>
+  </main>
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { onMounted, onUnmounted, ref, reactive, watch } from 'vue'
 
-type PadInfo = {
-  id: string
-  index: number
-  audioSrc: string
-}
+const notes = ['C5','B4','A4','G4','F4','E4','D4','C4','C4','B3','A3','G3','F3','E3','D3','C3']
+const pads = [4,3,2,1, 8,7,6,5, 12,11,10,9, 16,15,14,13].map((id, i) => ({
+  id, note: notes[id - 1], key: '1234QWERASDFZXCV'[i]
+}))
+const volume = ref(75)
+const loaded = ref(0)
+const error = ref(false)
+const lit = reactive(new Set<number>())
+const timers = new Map<number, number>()
+const pointers = new Map<number, number>()
+const samples: Promise<{ buffer: AudioBuffer, offset: number } | null>[] = []
+let audio: AudioContext
+let output: GainNode
 
-const GITHUB_URL = 'https://github.com/koakuuma/webui-scripts'
-const PAD_TRIGGER_LIMIT = 4
-const PAD_TRIGGER_WINDOW = 1000
-const ACTIVE_FLASH_MS = 90
-
-const padOrder = [4, 3, 2, 1, 8, 7, 6, 5, 12, 11, 10, 9, 16, 15, 14, 13]
-
-const pads = padOrder.map((padNumber) => {
-  return {
-    id: `PAD${padNumber}`,
-    index: padNumber,
-    audioSrc: `${import.meta.env.BASE_URL}audio/pad/${padNumber}.mp3`
-  } satisfies PadInfo
-})
-
-const hoveredPadId = ref('')
-const activePadId = ref('')
-const isPointerPressed = ref(false)
-const lastSweptPadId = ref('')
-const playHistory = reactive<Record<string, number[]>>({})
-const audioMap = new Map<string, HTMLAudioElement>()
-const activeTimerMap = new Map<string, number>()
-
-pads.forEach((pad) => {
-  playHistory[pad.id] = []
-  const audio = new Audio(pad.audioSrc)
-  audio.preload = 'auto'
-  audioMap.set(pad.id, audio)
-})
-
-const warmupAudioPlayback = async () => {
-  const firstAudio = audioMap.get('PAD1')
-  if (!firstAudio) return
-
+async function load(id: number) {
   try {
-    firstAudio.muted = true
-    firstAudio.currentTime = 0
-    await firstAudio.play()
-    firstAudio.pause()
-    firstAudio.currentTime = 0
-    firstAudio.muted = false
+    const response = await fetch(`${import.meta.env.BASE_URL}audio/pad/${id}.mp3`)
+    if (!response.ok) throw new Error(response.statusText)
+    const buffer = await audio.decodeAudioData(await response.arrayBuffer())
+    // Skip MP3 padding on the decoded waveform, retaining 2 ms before the attack.
+    const channel = buffer.getChannelData(0)
+    const start = channel.findIndex(sample => Math.abs(sample) >= 0.015)
+    loaded.value++
+    return { buffer, offset: Math.max(0, start / buffer.sampleRate - 0.002) }
   } catch {
-    firstAudio.muted = false
+    error.value = true
+    return null
   }
 }
 
-const reloadPage = () => {
-  window.location.reload()
+function resume() {
+  if (audio.state !== 'running') void audio.resume().catch(() => { error.value = true })
 }
 
-const openGithub = () => {
-  window.open(GITHUB_URL, '_blank', 'noopener,noreferrer')
+async function play(i: number) {
+  lit.add(i)
+  clearTimeout(timers.get(i))
+  timers.set(i, window.setTimeout(() => lit.delete(i), 125))
+  resume()
+  const sample = await samples[i]
+  if (!sample || audio.state === 'closed') return
+  const source = audio.createBufferSource()
+  source.buffer = sample.buffer
+  source.connect(output)
+  source.start(0, sample.offset)
 }
 
-const clearHover = (padId: string) => {
-  if (hoveredPadId.value === padId) {
-    hoveredPadId.value = ''
-  }
+function press(e: PointerEvent, i: number) {
+  if (e.button !== 0) return
+  ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+  pointers.set(e.pointerId, i)
+  void play(i)
 }
 
-const endPointerSweep = () => {
-  isPointerPressed.value = false
-  lastSweptPadId.value = ''
+function sweep(e: PointerEvent) {
+  if (!pointers.has(e.pointerId)) return
+  const key = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-index]')
+  if (!key) return
+  const i = Number(key.dataset.index)
+  if (pointers.get(e.pointerId) === i) return
+  pointers.set(e.pointerId, i)
+  void play(i)
 }
 
-const handlePadEnter = (padId: string) => {
-  hoveredPadId.value = padId
-
-  if (!isPointerPressed.value || lastSweptPadId.value === padId) return
-
-  lastSweptPadId.value = padId
-  void triggerPad(padId)
+function end(e: PointerEvent) {
+  if (e.type === 'pointerup') resume()
+  pointers.delete(e.pointerId)
 }
 
-const handlePadPointerDown = (event: PointerEvent, padId: string) => {
-  hoveredPadId.value = padId
-  isPointerPressed.value = true
-  lastSweptPadId.value = padId
-  ;(event.currentTarget as HTMLElement | null)?.setPointerCapture?.(event.pointerId)
-  void triggerPad(padId)
+function keydown(e: KeyboardEvent) {
+  if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) return
+  const i = pads.findIndex(p => e.code === (/\d/.test(p.key) ? 'Digit' : 'Key') + p.key)
+  if (i >= 0) void play(i)
 }
 
-const flashPad = (padId: string) => {
-  activePadId.value = padId
+function reload() { location.reload() }
+function setVolume() { output.gain.value = volume.value / 150 }
+watch(volume, setVolume)
 
-  const existingTimer = activeTimerMap.get(padId)
-  if (existingTimer) {
-    window.clearTimeout(existingTimer)
-  }
-
-  const timer = window.setTimeout(() => {
-    if (activePadId.value === padId) {
-      activePadId.value = ''
-    }
-    activeTimerMap.delete(padId)
-  }, ACTIVE_FLASH_MS)
-
-  activeTimerMap.set(padId, timer)
-}
-
-const canPlayPad = (padId: string) => {
-  const now = Date.now()
-  playHistory[padId] = playHistory[padId].filter((timestamp) => now - timestamp < PAD_TRIGGER_WINDOW)
-  return playHistory[padId].length < PAD_TRIGGER_LIMIT
-}
-
-const playPadAudio = (padId: string) => {
-  const sourceAudio = audioMap.get(padId)
-  if (!sourceAudio) return
-
-  sourceAudio.pause()
-  sourceAudio.currentTime = 0.005
-  void sourceAudio.play().catch(() => undefined)
-}
-
-const triggerPad = async (padId: string) => {
-  await warmupAudioPlayback()
-
-  if (!canPlayPad(padId)) return
-
-  playHistory[padId].push(Date.now())
-  hoveredPadId.value = padId
-  flashPad(padId)
-  playPadAudio(padId)
-}
+onMounted(() => {
+  audio = new AudioContext({ latencyHint: 'interactive' })
+  output = audio.createGain()
+  output.connect(audio.destination)
+  setVolume()
+  samples.push(...pads.map(p => load(p.id)))
+  window.addEventListener('keydown', keydown)
+})
+onUnmounted(() => {
+  timers.forEach(timer => clearTimeout(timer))
+  window.removeEventListener('keydown', keydown)
+  void audio.close()
+})
 </script>
 
-<style scoped lang="scss">
-:global(html),
-:global(body),
-:global(#app) {
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  overflow: hidden;
-}
-
-:global(*) {
-  box-sizing: border-box;
-  -webkit-tap-highlight-color: transparent;
-}
-
-:global(body) {
-  background: #f5f5f7;
-  color: #1d1d1f;
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'PingFang SC', 'Helvetica Neue', Arial, sans-serif;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-button {
-  font: inherit;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-.rhythm-pad-app {
-  width: 100%;
-  height: 100dvh;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  padding: 12px;
-}
-
-.page-actions {
-  height: 28px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 0 0 auto;
-}
-
-.traffic-light {
-  width: 12px;
-  height: 12px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  cursor: pointer;
-  appearance: none;
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
-}
-
-.close {
-  background: #ff5f57;
-}
-
-.minimize {
-  background: #febc2e;
-}
-
-.maximize {
-  background: #28c840;
-}
-
-.stage-shell {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-}
-
-.pad-frame {
-  width: min(calc(100vw - 24px), calc(100dvh - 52px));
-  height: min(calc(100vw - 24px), calc(100dvh - 52px));
-  max-width: 920px;
-  max-height: 920px;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-template-rows: repeat(4, minmax(0, 1fr));
-  gap: 14px;
-  padding: 14px;
-  border: 1px solid #d2d2d7;
-  border-radius: 22px;
-  overflow: hidden;
-  background: #f5f5f7;
-}
-
-.pad-tile {
-  min-width: 0;
-  min-height: 0;
-  border: 1px solid #d2d2d7;
-  border-radius: 20px;
-  background: #fbfbfd;
-  color: #1d1d1f;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: space-between;
-  padding: clamp(12px, 2vw, 18px);
-  text-align: left;
-  cursor: pointer;
-  touch-action: manipulation;
-  transition: background-color 0.08s ease, color 0.08s ease, border-color 0.08s ease,
-    transform 0.08s ease;
-}
-
-.pad-index {
-  font-size: clamp(12px, 1.5vw, 14px);
-  color: #86868b;
-  line-height: 1;
-}
-
-.pad-tile strong {
-  font-size: clamp(20px, 3vw, 30px);
-  font-weight: 500;
-  letter-spacing: -0.04em;
-  line-height: 1.05;
-}
-
-.pad-tile.hovered {
-  background: #f0f0f2;
-}
-
-.pad-tile.active {
-  background: #1d1d1f;
-  color: #f5f5f7;
-  border-color: #1d1d1f;
-}
-
-.pad-tile.active .pad-index {
-  color: #d2d2d7;
-}
-
-@media (max-width: 640px) {
-  .rhythm-pad-app {
-    padding: 10px;
-  }
-
-  .page-actions {
-    height: 24px;
-    gap: 7px;
-  }
-
-  .pad-frame {
-    width: min(calc(100vw - 20px), calc(100dvh - 44px));
-    height: min(calc(100vw - 20px), calc(100dvh - 44px));
-    gap: 10px;
-    padding: 10px;
-    border-radius: 16px;
-  }
-
-  .pad-tile {
-    border-radius: 16px;
-  }
-}
-</style>
+<style lang="scss" src="./style.scss"></style>

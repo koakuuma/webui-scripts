@@ -1,54 +1,73 @@
 <template>
   <div ref="appContainerRef" class="app-container">
-    <!-- 顶部栏 -->
-    <div class="top-bar">
-      <div class="app-title">{{ currentTabName }}</div>
-      <div class="top-actions">
-        <template v-if="currentTab === 'alarm' && isSelectionMode">
-          <button class="icon-btn text-action-btn" :disabled="selectedAlarmIds.length === 0" @click="promptBatchDelete">删除</button>
-          <button class="icon-btn text-action-btn" @click="cancelSelectionMode">取消</button>
-        </template>
-        <button class="icon-btn" v-else-if="currentTab === 'alarm'" @click="openModal()">+</button>
-        <button class="icon-btn text-action-btn" v-if="currentTab === 'world-clock'" @click="openTimezoneModal">UTC</button>
-        <button class="icon-btn" v-if="!isSelectionMode" @click="openProjectRepo">⋮</button>
+    <div class="workspace" :inert="isModalActive || isTimezoneModalActive">
+      <header class="toolbar">
+        <a href="../" aria-label="返回工具箱"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>工具箱</a>
+        <button @click="openProjectRepo" aria-label="打开 GitHub">GitHub ↗</button>
+      </header>
+      <nav class="bottom-nav">
+        <button v-for="tab in tabs" :key="tab.id" class="nav-item" :class="{ active: currentTab === tab.id }"
+          :aria-pressed="currentTab === tab.id" @click="currentTab = tab.id">
+          <svg viewBox="0 0 24 24"><path :d="tab.path"/></svg>{{ tab.title }}
+        </button>
+      </nav>
+      <div class="top-bar">
+        <h1>{{ currentTabName }}</h1>
+        <div class="top-actions">
+          <template v-if="currentTab === 'alarm' && isSelectionMode">
+            <button class="danger" :disabled="!selectedAlarmIds.length" @click="promptBatchDelete">删除</button>
+            <button @click="cancelSelectionMode">取消</button>
+          </template>
+          <template v-else-if="currentTab === 'alarm'">
+            <button v-if="alarms.length" @click="isSelectionMode = true">编辑</button>
+            <button class="add" aria-label="添加闹钟" @click="openModal()">
+              <svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg>
+            </button>
+          </template>
+          <button v-if="currentTab === 'world-clock'" @click="openTimezoneModal">选择时区</button>
+        </div>
       </div>
-    </div>
 
-    <!-- 内容区域 -->
-    <div class="content-area">
-      <!-- 闹钟页面 -->
-      <div v-if="currentTab === 'alarm'" class="tab-content">
-        <div class="countdown-tip" v-if="nextAlarmTip">
-          闹钟将在 <span class="highlight-time">{{ nextAlarmTip }}</span> 后响铃
-        </div>
+      <div v-if="currentTab === 'alarm'" class="alarm-view">
+        <aside>
+          <div class="local-clock">
+            <ClockFace v-bind="localHands"/>
+            <div>
+              <div class="today">{{ localDate }}</div>
+              <time>{{ localTime }}</time>
+              <div class="countdown-tip">{{ nextAlarmTip ? nextAlarmTip + '后响铃' : '没有已开启的闹钟' }}</div>
+            </div>
+          </div>
+          <div v-if="showPermissionBanner" class="permission-banner">
+            <svg viewBox="0 0 24 24"><path d="M5 10a7 7 0 0 1 14 0v4l2 3H3l2-3zM10 20q2 3 4 0"/></svg>
+            {{ permissionBannerText }}
+            <button v-if="canRequest" @click="requestPermission">开启</button>
+          </div>
+        </aside>
 
-        <div v-if="showPermissionBanner" class="permission-banner" @click="requestPermission">
-          <span>{{ permissionBannerText }}</span>
-          <span style="color: var(--accent-color)">开启</span>
-        </div>
-
-        <div v-if="sortedAlarms.length === 0" class="empty-state">
-          <div class="empty-state-title">暂无闹钟</div>
-          <div class="empty-state-desc">点击右上角 + 添加一个新的闹钟</div>
+        <div v-if="!sortedAlarms.length" class="empty-state">
+          <svg viewBox="0 0 24 24"><path :d="tabs[0].path"/></svg>
+          <h2>暂无闹钟</h2>
+          <button class="primary" @click="openModal()">添加闹钟</button>
         </div>
 
         <ul v-else class="alarm-list">
           <li v-for="alarm in sortedAlarms" :key="alarm.id" class="alarm-card"
             :class="{ 'selection-mode': isSelectionMode, selected: isAlarmSelected(alarm.id) }"
             @click="handleAlarmCardClick(alarm)"
-            @mousedown.left="startAlarmLongPress($event, alarm)"
-            @mouseup="clearAlarmLongPress"
-            @mouseleave="clearAlarmLongPress"
+            @pointerdown.left="startAlarmLongPress($event, alarm)"
+            @pointerup="clearAlarmLongPress" @pointercancel="clearAlarmLongPress"
+            @pointerleave="clearAlarmLongPress" tabindex="0" @keydown.enter.self="handleAlarmCardClick(alarm)"
             @contextmenu.prevent="openAlarmContextMenu($event, alarm)">
             <div class="alarm-info">
               <span class="alarm-time" :class="{ active: alarm.enabled }">{{ alarm.time }}</span>
               <div class="alarm-meta-row">
-                <span class="alarm-meta">{{ alarm.label || '闹钟' }} | {{ getRepeatText(alarm) }}</span>
+                <span class="alarm-meta">{{ alarm.label || '闹钟' }} · {{ getRepeatText(alarm) }}</span>
                 <span v-if="isAlarmSnoozed(alarm)" class="alarm-snooze-badge">{{ getSnoozeBadgeText(alarm) }}</span>
               </div>
             </div>
-            <label v-if="!isSelectionMode" class="switch" @click.stop>
-              <input type="checkbox" :checked="alarm.enabled" @change="toggleAlarm(alarm.id, $event)">
+            <label v-if="!isSelectionMode" class="switch" @pointerdown.stop @click.stop>
+              <input type="checkbox" :aria-label="alarm.time" :checked="alarm.enabled" @change="toggleAlarm(alarm.id, $event)">
               <span class="slider"></span>
             </label>
             <button v-else class="selection-indicator" :class="{ selected: isAlarmSelected(alarm.id) }" @click.stop="toggleSelectedAlarm(alarm.id)">
@@ -60,32 +79,11 @@
 
       <!-- 世界时钟页面 -->
       <div v-if="currentTab === 'world-clock'" class="tab-content centered-content">
-        <div class="clock-face">
-          <div class="clock-center"></div>
-          <div class="clock-hand hour-hand" :style="{ transform: `rotate(${clockHands.hour}deg)` }"></div>
-          <div class="clock-hand minute-hand" :style="{ transform: `rotate(${clockHands.minute}deg)` }"></div>
-          <div class="clock-hand second-hand" :style="{ transform: `rotate(${clockHands.second}deg)` }"></div>
-          <div class="digital-time">{{ currentTimeStr }}</div>
-        </div>
+        <ClockFace v-bind="clockHands"/>
+        <div class="digital-time">{{ currentTimeStr }}</div>
         <div class="date-display">
           <div class="timezone-label">{{ currentTimezoneLabel }}</div>
           <div>{{ currentDateStr }}</div>
-        </div>
-      </div>
-
-      <div class="sub-page" :class="{ active: isTimezoneModalActive }">
-        <div class="edit-header">
-          <button class="btn-cancel" @click="closeTimezoneModal">返回</button>
-          <span class="edit-title">当前时区</span>
-          <div style="width: 40px;"></div>
-        </div>
-        <div class="section-header">选择 UTC 偏移</div>
-        <div class="list-container">
-          <div v-for="offset in timezoneOffsetOptions" :key="offset" class="list-item" @click="selectTimezoneOffset(offset)">
-            <span>{{ formatUtcOffset(offset) }}</span>
-            <span class="check-icon" v-if="currentTimezoneOffset === offset">●</span>
-            <span class="radio-icon" v-else>○</span>
-          </div>
         </div>
       </div>
 
@@ -94,7 +92,7 @@
         <div class="stopwatch-main">
           <div class="stopwatch-display">{{ formatStopwatch(stopwatchTime) }}</div>
           <div class="stopwatch-controls">
-            <button class="control-btn btn-reset" v-if="stopwatchRunning || stopwatchTime > 0" @click="resetStopwatch">
+            <button class="control-btn btn-reset" :disabled="!stopwatchRunning && !stopwatchTime" @click="resetStopwatch">
               {{ stopwatchRunning ? '计次' : '重设' }}
             </button>
             <button class="control-btn btn-start" :class="{ 'btn-stop': stopwatchRunning }" @click="toggleStopwatch">
@@ -131,41 +129,10 @@
           </div>
         </div>
         <div class="timer-setup" v-else>
-          <div class="timer-wheel-picker-container">
-            <div class="wheel-column timer-wheel" @wheel.prevent="handleWheel($event, 'timer-hour')"
-              @mousedown.prevent="handleMouseDown($event, 'timer-hour')"
-              @touchstart="handleTouchStart($event, 'timer-hour')" @touchmove="handleTouchMove($event, 'timer-hour')"
-              @touchend="handleTouchEnd('timer-hour')">
-              <div class="wheel-list" :style="{ transform: `translateY(${timerHourOffset}px)` }">
-                <div v-for="h in timerHourList" :key="`timer-hour-${h}`" class="wheel-item" :class="{ active: h === timerSelectedHour }">
-                  {{ h }}
-                </div>
-              </div>
-              <span class="timer-wheel-label">时</span>
-            </div>
-            <div class="wheel-column timer-wheel" @wheel.prevent="handleWheel($event, 'timer-minute')"
-              @mousedown.prevent="handleMouseDown($event, 'timer-minute')"
-              @touchstart="handleTouchStart($event, 'timer-minute')" @touchmove="handleTouchMove($event, 'timer-minute')"
-              @touchend="handleTouchEnd('timer-minute')">
-              <div class="wheel-list" :style="{ transform: `translateY(${timerMinuteOffset}px)` }">
-                <div v-for="m in timerMinuteList" :key="`timer-minute-${m}`" class="wheel-item" :class="{ active: m === timerSelectedMinute }">
-                  {{ m }}
-                </div>
-              </div>
-              <span class="timer-wheel-label">分</span>
-            </div>
-            <div class="wheel-column timer-wheel" @wheel.prevent="handleWheel($event, 'timer-second')"
-              @mousedown.prevent="handleMouseDown($event, 'timer-second')"
-              @touchstart="handleTouchStart($event, 'timer-second')" @touchmove="handleTouchMove($event, 'timer-second')"
-              @touchend="handleTouchEnd('timer-second')">
-              <div class="wheel-list" :style="{ transform: `translateY(${timerSecondOffset}px)` }">
-                <div v-for="s in timerSecondList" :key="`timer-second-${s}`" class="wheel-item" :class="{ active: s === timerSelectedSecond }">
-                  {{ s }}
-                </div>
-              </div>
-              <span class="timer-wheel-label">秒</span>
-            </div>
-            <div class="wheel-highlight timer-wheel-highlight"></div>
+          <div class="wheel-picker-container">
+            <Wheel v-model="timerInput.hours" label="小时" :max="23" unit="时"/>
+            <Wheel v-model="timerInput.minutes" label="分钟" :max="59" unit="分"/>
+            <Wheel v-model="timerInput.seconds" label="秒" :max="59" unit="秒"/>
           </div>
           <button class="control-btn btn-start big-btn" @click="startTimer">启动</button>
 
@@ -188,28 +155,25 @@
       </div>
     </div>
 
-    <!-- 底部导航 -->
-    <div class="bottom-nav">
-      <div class="nav-item" :class="{ active: currentTab === 'alarm' }" @click="currentTab = 'alarm'">
-        <span class="icon">⏰</span>
-        <span>闹钟</span>
+    <div class="shade" v-if="isTimezoneModalActive || isModalActive" @click="closeModal(); closeTimezoneModal()"></div>
+      <div class="edit-page" v-if="isTimezoneModalActive">
+        <div class="edit-header">
+          <button class="btn-cancel" @click="closeTimezoneModal">返回</button>
+          <span class="edit-title">当前时区</span>
+          <div style="width: 40px;"></div>
+        </div>
+        <div class="section-header">选择 UTC 偏移</div>
+        <div class="list-container">
+          <div v-for="offset in timezoneOffsetOptions" :key="offset" class="list-item" @click="selectTimezoneOffset(offset)">
+            <span>{{ formatUtcOffset(offset) }}</span>
+            <span class="check-icon" v-if="currentTimezoneOffset === offset">●</span>
+            <span class="radio-icon" v-else>○</span>
+          </div>
+        </div>
       </div>
-      <div class="nav-item" :class="{ active: currentTab === 'world-clock' }" @click="currentTab = 'world-clock'">
-        <span class="icon">🌍</span>
-        <span>世界时钟</span>
-      </div>
-      <div class="nav-item" :class="{ active: currentTab === 'stopwatch' }" @click="currentTab = 'stopwatch'">
-        <span class="icon">⏱️</span>
-        <span>秒表</span>
-      </div>
-      <div class="nav-item" :class="{ active: currentTab === 'timer' }" @click="currentTab = 'timer'">
-        <span class="icon">⏳</span>
-        <span>计时器</span>
-      </div>
-    </div>
 
-    <!-- 编辑页面 (全屏覆盖) -->
-    <div class="edit-page" :class="{ active: isModalActive }">
+    <div class="edit-page" role="dialog" aria-label="闹钟设置" v-if="isModalActive"
+      @touchstart="trackTap" @touchmove="tapTarget = null" @touchcancel="tapTarget = null" @touchend="finishTap">
       <div class="edit-header">
         <button class="btn-cancel" @click="closeModal">取消</button>
         <span class="edit-title">{{ editingId ? '编辑闹钟' : '添加闹钟' }}</span>
@@ -217,29 +181,9 @@
       </div>
 
       <div class="edit-content">
-        <!-- 滚轮时间选择器 -->
-        <div class="wheel-picker-container">
-          <div class="wheel-column" @wheel.prevent="handleWheel($event, 'hour')"
-            @mousedown.prevent="handleMouseDown($event, 'hour')"
-            @touchstart="handleTouchStart($event, 'hour')" @touchmove="handleTouchMove($event, 'hour')"
-            @touchend="handleTouchEnd('hour')">
-            <div class="wheel-list" :style="{ transform: `translateY(${hourOffset}px)` }">
-              <div v-for="h in hourList" :key="h" class="wheel-item" :class="{ active: h === selectedHour }">
-                {{ h }}
-              </div>
-            </div>
-          </div>
-          <div class="wheel-column" @wheel.prevent="handleWheel($event, 'minute')"
-            @mousedown.prevent="handleMouseDown($event, 'minute')"
-            @touchstart="handleTouchStart($event, 'minute')" @touchmove="handleTouchMove($event, 'minute')"
-            @touchend="handleTouchEnd('minute')">
-            <div class="wheel-list" :style="{ transform: `translateY(${minuteOffset}px)` }">
-              <div v-for="m in minuteList" :key="m" class="wheel-item" :class="{ active: m === selectedMinute }">
-                {{ m }}
-              </div>
-            </div>
-          </div>
-          <div class="wheel-highlight"></div>
+        <div class="wheel-picker-container time-picker">
+          <Wheel v-model="selectedHour" label="小时" :max="23"/>
+          <Wheel v-model="selectedMinute" label="分钟" :max="59"/>
         </div>
 
         <!-- 设置项列表 -->
@@ -282,12 +226,12 @@
 
         <!-- 删除按钮 -->
         <div class="delete-section" v-if="editingId">
-          <button class="btn-delete" @click="isDeleteConfirmActive = true">删除闹钟</button>
+          <button class="btn-delete" @click="deleteTargetIds = []; isDeleteConfirmActive = true">删除闹钟</button>
         </div>
       </div>
 
       <!-- 重复选择子页面 -->
-      <div class="sub-page" :class="{ active: isRepeatModalActive }">
+      <div class="sub-page" v-if="isRepeatModalActive">
         <div class="edit-header">
           <button class="btn-cancel" @click="closeRepeatModal">返回</button>
           <span class="edit-title">重复</span>
@@ -318,46 +262,20 @@
       </div>
 
       <!-- 日期选择子页面 -->
-      <div class="sub-page" :class="{ active: isDatePickerActive }">
+      <div class="sub-page" v-if="isDatePickerActive">
         <div class="edit-header">
           <button class="btn-cancel" @click="closeDatePicker">取消</button>
           <span class="edit-title">选择日期</span>
           <button class="btn-save" @click="confirmDatePicker">确定</button>
         </div>
         <div class="wheel-picker-container">
-          <div class="wheel-column date-col"
-            @wheel.prevent="handleDateWheel($event, 'year')"
-            @touchstart="handleDateTouchStart($event, 'year')"
-            @touchmove="handleDateTouchMove($event, 'year')"
-            @touchend="handleDateTouchEnd('year')">
-            <div class="wheel-list" :style="{ transform: `translateY(${yearOffset}px)` }">
-              <div v-for="y in yearList" :key="y" class="wheel-item" :class="{ active: y === selectedYear }">{{ y }}年</div>
-            </div>
-          </div>
-          <div class="wheel-column date-col"
-            @wheel.prevent="handleDateWheel($event, 'month')"
-            @touchstart="handleDateTouchStart($event, 'month')"
-            @touchmove="handleDateTouchMove($event, 'month')"
-            @touchend="handleDateTouchEnd('month')">
-            <div class="wheel-list" :style="{ transform: `translateY(${monthOffset}px)` }">
-              <div v-for="m in monthList" :key="m" class="wheel-item" :class="{ active: m === selectedMonth }">{{ String(m).padStart(2, '0') }}月</div>
-            </div>
-          </div>
-          <div class="wheel-column date-col"
-            @wheel.prevent="handleDateWheel($event, 'day')"
-            @touchstart="handleDateTouchStart($event, 'day')"
-            @touchmove="handleDateTouchMove($event, 'day')"
-            @touchend="handleDateTouchEnd('day')">
-            <div class="wheel-list" :style="{ transform: `translateY(${dayOffset}px)` }">
-              <div v-for="d in dayList" :key="d" class="wheel-item" :class="{ active: d === selectedDay }">{{ String(d).padStart(2, '0') }}日</div>
-            </div>
-          </div>
-          <div class="wheel-highlight"></div>
+          <Wheel v-model="selectedYear" label="年" :min="curYear" :max="curYear+7" suffix="年" :loop="false"/>
+          <Wheel v-model="selectedMonth" label="月" :min="1" :max="12" suffix="月" :loop="false"/>
+          <Wheel v-model="selectedDay" label="日" :min="1" :max="daysInSelectedMonth" suffix="日" :loop="false"/>
         </div>
       </div>
 
-
-      <div class="sub-page" :class="{ active: isSnoozeModalActive }">
+      <div class="sub-page" v-if="isSnoozeModalActive">
         <div class="edit-header">
           <button class="btn-cancel" @click="closeSnoozeModal">返回</button>
           <span class="edit-title">稍后提示</span>
@@ -366,7 +284,7 @@
         <div class="list-container">
           <div class="list-item">
             <span>稍后提示</span>
-            <label class="switch" @click.stop>
+            <label class="switch" @pointerdown.stop @click.stop>
               <input type="checkbox" v-model="form.snoozeEnabled">
               <span class="slider"></span>
             </label>
@@ -395,12 +313,21 @@
         </div>
       </div>
     </div>
+    <div v-if="activeNotification || timerFinished" class="dialog-overlay">
+      <div class="dialog-box" role="alertdialog">
+        <div class="dialog-title">{{ activeNotification ? activeNotification.alarm.label || '闹钟响了' : '计时结束' }}</div>
+        <div v-if="activeNotification">{{ activeNotification.alarm.time }}</div>
+        <button v-if="activeNotification && activeNotification.snoozeRemaining > 0"
+          class="dialog-confirm" @click="triggerSnooze(activeNotification.alarm)">稍后提醒</button>
+        <button class="dialog-cancel-text" @click="activeNotification ? dismissNotification() : timerFinished = false">停止</button>
+      </div>
+    </div>
     <!-- 闹钟名称弹框 -->
     <div v-if="isLabelModalActive" class="dialog-overlay" @click.self="closeLabelModal">
       <div class="dialog-box">
         <div class="dialog-title">闹钟名称</div>
         <div class="dialog-input-wrap">
-          <input ref="labelInputRef" type="text" v-model="labelInputTemp" class="dialog-input" placeholder="闹钟" maxlength="20">
+          <input ref="labelInputRef" type="text" v-model="labelInputTemp" class="dialog-input" @keydown.enter="confirmLabel" placeholder="闹钟" maxlength="20">
           <button v-if="labelInputTemp" class="dialog-input-clear" @click="labelInputTemp = ''">&#x2715;</button>
         </div>
         <button class="dialog-confirm" @click="confirmLabel">确定</button>
@@ -431,6 +358,9 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, reactive, watch, nextTick } from 'vue'
 
+import ClockFace from './ClockFace.vue'
+import Wheel from './Wheel.vue'
+
 // 类型定义
 type RepeatMode = 'once' | 'daily' | 'workday' | 'holiday-weekend' | 'single-double' | 'shift' | 'custom'
 
@@ -456,6 +386,13 @@ interface WeekDay {
 type Tab = 'alarm' | 'world-clock' | 'stopwatch' | 'timer'
 
 // 常量
+const tabs = [
+  { id: 'alarm', title: '闹钟', path: 'M20 13a8 8 0 1 1-16 0 8 8 0 0 1 16 0M12 8v5l3 2M2 6l4-4m12 0 4 4M6 19l-2 3m14-3 2 3' },
+  { id: 'world-clock', title: '世界时钟', path: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M2 12h20M12 2q-9 10 0 20 9-10 0-20' },
+  { id: 'stopwatch', title: '秒表', path: 'M20 14a8 8 0 1 1-16 0 8 8 0 0 1 16 0M12 14l3-4M10 2h4m-2 0v4m6 2 2-2' },
+  { id: 'timer', title: '计时器', path: 'M12 3a9.5 9.5 0 1 1-7 3M4 3v4h4M12 7v6l4 2' }
+] as const
+
 const weekDays: WeekDay[] = [
   { value: 1, label: '周一' },
   { value: 2, label: '周二' },
@@ -535,70 +472,19 @@ const form = reactive({
   snoozeCount: 3
 })
 
-type PickerType = 'hour' | 'minute' | 'timer-hour' | 'timer-minute' | 'timer-second'
-
-// 滚轮选择器相关
-const ITEM_HEIGHT = 50
-const VISIBLE_ITEMS = 5
-const selectedHour = ref('00')
-const selectedMinute = ref('00')
-const hourOffset = ref(0)
-const minuteOffset = ref(0)
-const timerSelectedHour = ref('00')
-const timerSelectedMinute = ref('05')
-const timerSelectedSecond = ref('00')
-const timerHourOffset = ref(0)
-const timerMinuteOffset = ref(0)
-const timerSecondOffset = ref(0)
-let startY = 0
-let currentY = 0
-let isDragging = false
-let draggingType: PickerType | null = null
-// 鼠标拖拽相关
-let mouseDragType: PickerType | null = null
-let mouseDragStartY = 0
-let mouseDragStartOffset = 0
-
-// 生成小时和分钟列表 (为了实现无限滚动，前后各加一些)
-const hours = Array.from({ length: 24 }, (_, i) => i.toString().padStart(2, '0'))
-const minutes = Array.from({ length: 60 }, (_, i) => i.toString().padStart(2, '0'))
-const hourList = computed(() => [...hours, ...hours, ...hours]) // 3倍长度
-const minuteList = computed(() => [...minutes, ...minutes, ...minutes])
-const timerHourList = computed(() => [...hours, ...hours, ...hours])
-const timerMinuteList = computed(() => [...minutes, ...minutes, ...minutes])
-const timerSecondList = computed(() => [...minutes, ...minutes, ...minutes])
-
-// 日期选择器相关
+const selectedHour = ref(0)
+const selectedMinute = ref(0)
 const curYear = new Date().getFullYear()
-const yearList = Array.from({ length: 8 }, (_, i) => curYear + i)
-const monthList = Array.from({ length: 12 }, (_, i) => i + 1)
 const selectedYear = ref(curYear)
 const selectedMonth = ref(new Date().getMonth() + 1)
 const selectedDay = ref(new Date().getDate())
-const yearOffset = ref(0)
-const monthOffset = ref(0)
-const dayOffset = ref(0)
-let dateStartY = 0
-let dateCurrentOffset = 0
-let dateDragging = false
-let dateDraggingType: 'year' | 'month' | 'day' | null = null
-
 const daysInSelectedMonth = computed(() =>
   new Date(selectedYear.value, selectedMonth.value, 0).getDate()
 )
-const dayList = computed(() =>
-  Array.from({ length: daysInSelectedMonth.value }, (_, i) => i + 1)
-)
-
-watch([selectedYear, selectedMonth], () => {
-  const maxDay = daysInSelectedMonth.value
-  if (selectedDay.value > maxDay) {
-    selectedDay.value = maxDay
-    dayOffset.value = -(maxDay - 1) * ITEM_HEIGHT + ITEM_HEIGHT * 2
-  }
-})
+watch(daysInSelectedMonth, max => { selectedDay.value = Math.min(max, selectedDay.value) })
 
 watch(currentTab, (tab) => {
+  window.scrollTo(0, 0)
   closeAlarmContextMenu()
   if (tab !== 'alarm') cancelSelectionMode()
 })
@@ -606,6 +492,10 @@ watch(currentTab, (tab) => {
 // 时钟相关
 const currentTimeStr = ref('')
 const currentDateStr = ref('')
+const timerFinished = ref(false)
+const localTime = ref('')
+const localDate = ref('')
+const localHands = reactive({ hour: 0, minute: 0, second: 0 })
 const clockHands = reactive({ hour: 0, minute: 0, second: 0 })
 
 // 秒表相关
@@ -636,13 +526,7 @@ const currentTabName = computed(() => {
     return `已选 ${selectedAlarmIds.value.length}`
   }
 
-  const map: Record<Tab, string> = {
-    'alarm': '闹钟',
-    'world-clock': '世界时钟',
-    'stopwatch': '秒表',
-    'timer': '计时器'
-  }
-  return map[currentTab.value]
+  return tabs.find(tab => tab.id === currentTab.value)?.title
 })
 
 const currentTimezoneLabel = computed(() => formatUtcOffset(currentTimezoneOffset.value))
@@ -671,7 +555,6 @@ onMounted(() => {
   startAlarmChecker()
   updateNextAlarmTip()  // 首次调用时会通过 _setTipInterval 自动设置刷新间隔
   startClock()
-  initTimerWheel(timerInput.hours, timerInput.minutes, timerInput.seconds)
   void loadStoredTimezoneOffset()
 
   // 注册 Service Worker
@@ -687,14 +570,11 @@ onMounted(() => {
         if (activeNotification.value?.alarm.id === alarmId) dismissNotification()
       } else if (type === 'SNOOZE_ALARM') {
         const alarm = alarms.value.find(a => a.id === alarmId)
-        if (alarm) triggerSnooze(alarm)
+        if (alarm && activeNotification.value?.alarm.id === alarmId) triggerSnooze(alarm)
       }
     })
   }
 
-  // 全局鼠标拖拽监听
-  window.addEventListener('mousemove', handleGlobalMouseMove)
-  window.addEventListener('mouseup', handleGlobalMouseUp)
 })
 
 onUnmounted(() => {
@@ -704,171 +584,40 @@ onUnmounted(() => {
   if (stopwatchInterval) clearInterval(stopwatchInterval)
   if (timerInterval) clearInterval(timerInterval)
   if (snoozeTimeoutId) clearTimeout(snoozeTimeoutId)
-  window.removeEventListener('mousemove', handleGlobalMouseMove)
-  window.removeEventListener('mouseup', handleGlobalMouseUp)
+  clearAlarmLongPress()
 })
 
-// --- 滚轮选择器逻辑 ---
-const initWheel = (time: string) => {
-  const [h, m] = time.split(':')
-  selectedHour.value = h
-  selectedMinute.value = m
-
-  // 初始定位到中间那组
-  const hIndex = parseInt(h) + 24
-  const mIndex = parseInt(m) + 60
-
-  hourOffset.value = -hIndex * ITEM_HEIGHT + ITEM_HEIGHT * 2
-  minuteOffset.value = -mIndex * ITEM_HEIGHT + ITEM_HEIGHT * 2
+// Mobile browsers can suppress the next synthetic click after a wheel fling.
+// Only forward a stationary single-finger tap on an action, never a scroll.
+let tapTarget: HTMLElement | null = null
+const trackTap = (event: TouchEvent) => {
+  tapTarget = event.touches.length === 1
+    ? (event.target as Element).closest<HTMLElement>('button, .setting-item')
+    : null
 }
-
-const initTimerWheel = (hoursValue: number, minutesValue: number, secondsValue: number) => {
-  timerSelectedHour.value = hoursValue.toString().padStart(2, '0')
-  timerSelectedMinute.value = minutesValue.toString().padStart(2, '0')
-  timerSelectedSecond.value = secondsValue.toString().padStart(2, '0')
-
-  timerHourOffset.value = -(hoursValue + 24) * ITEM_HEIGHT + ITEM_HEIGHT * 2
-  timerMinuteOffset.value = -(minutesValue + 60) * ITEM_HEIGHT + ITEM_HEIGHT * 2
-  timerSecondOffset.value = -(secondsValue + 60) * ITEM_HEIGHT + ITEM_HEIGHT * 2
-}
-
-const getPickerOffset = (type: PickerType) => {
-  switch (type) {
-    case 'hour': return hourOffset.value
-    case 'minute': return minuteOffset.value
-    case 'timer-hour': return timerHourOffset.value
-    case 'timer-minute': return timerMinuteOffset.value
-    case 'timer-second': return timerSecondOffset.value
+const finishTap = (event: TouchEvent) => {
+  if (tapTarget && event.cancelable) {
+    event.preventDefault()
+    tapTarget.click()
   }
+  tapTarget = null
 }
 
-const setPickerOffset = (type: PickerType, value: number) => {
-  switch (type) {
-    case 'hour':
-      hourOffset.value = value
-      break
-    case 'minute':
-      minuteOffset.value = value
-      break
-    case 'timer-hour':
-      timerHourOffset.value = value
-      break
-    case 'timer-minute':
-      timerMinuteOffset.value = value
-      break
-    case 'timer-second':
-      timerSecondOffset.value = value
-      break
-  }
-}
-
-const getPickerItemCount = (type: PickerType) => type.includes('hour') ? 24 : 60
-
-const handleWheel = (e: WheelEvent, type: PickerType) => {
-  const delta = e.deltaY > 0 ? -ITEM_HEIGHT : ITEM_HEIGHT
-  updateOffset(type, delta)
-}
-
-const handleTouchStart = (e: TouchEvent, type: PickerType) => {
-  isDragging = true
-  draggingType = type
-  startY = e.touches[0].clientY
-  currentY = getPickerOffset(type)
-}
-
-const handleTouchMove = (e: TouchEvent, type: PickerType) => {
-  if (!isDragging || draggingType !== type) return
-  const deltaY = e.touches[0].clientY - startY
-  setPickerOffset(type, currentY + deltaY)
-}
-
-const handleTouchEnd = (type: PickerType) => {
-  isDragging = false
-  draggingType = null
-  snapToGrid(type)
-}
-
-// 鼠标拖拽处理
-const handleMouseDown = (e: MouseEvent, type: PickerType) => {
-  mouseDragType = type
-  mouseDragStartY = e.clientY
-  mouseDragStartOffset = getPickerOffset(type)
-}
-
-const handleGlobalMouseMove = (e: MouseEvent) => {
-  if (!mouseDragType) return
-  const deltaY = e.clientY - mouseDragStartY
-  setPickerOffset(mouseDragType, mouseDragStartOffset + deltaY)
-}
-
-const handleGlobalMouseUp = () => {
-  clearAlarmLongPress()
-  if (!mouseDragType) return
-  snapToGrid(mouseDragType)
-  mouseDragType = null
-}
-
-const updateOffset = (type: PickerType, delta: number) => {
-  setPickerOffset(type, getPickerOffset(type) + delta)
-  snapToGrid(type)
-}
-
-const snapToGrid = (type: PickerType) => {
-  const offset = getPickerOffset(type)
-  const itemCount = getPickerItemCount(type)
-
-  let index = Math.round((offset - ITEM_HEIGHT * 2) / -ITEM_HEIGHT)
-
-  // 循环处理
-  if (index < itemCount) {
-    index += itemCount
-  } else if (index >= itemCount * 2) {
-    index -= itemCount
-  }
-
-  const newOffset = -index * ITEM_HEIGHT + ITEM_HEIGHT * 2
-
-  setPickerOffset(type, newOffset)
-
-  if (type === 'hour') {
-    selectedHour.value = hours[index % 24]
-  } else if (type === 'minute') {
-    selectedMinute.value = minutes[index % 60]
-  } else if (type === 'timer-hour') {
-    timerSelectedHour.value = hours[index % 24]
-  } else if (type === 'timer-minute') {
-    timerSelectedMinute.value = minutes[index % 60]
-  } else {
-    timerSelectedSecond.value = minutes[index % 60]
-  }
-
-  if (type === 'hour' || type === 'minute') {
-    form.time = `${selectedHour.value}:${selectedMinute.value}`
-  } else {
-    timerInput.hours = parseInt(timerSelectedHour.value, 10)
-    timerInput.minutes = parseInt(timerSelectedMinute.value, 10)
-    timerInput.seconds = parseInt(timerSelectedSecond.value, 10)
-  }
-}
-
-// --- 闹钟功能 ---
-
+const canRequest = ref(false)
+const notificationsEnabled = () => 'Notification' in window && Notification.permission === 'granted'
 const checkPermission = () => {
-  if (Notification.permission !== 'granted') {
-    showPermissionBanner.value = true
-    permissionBannerText.value = '点击开启通知权限'
-  } else {
-    showPermissionBanner.value = false
-  }
+  showPermissionBanner.value = !notificationsEnabled()
+  canRequest.value = 'Notification' in window && Notification.permission === 'default'
+  permissionBannerText.value = canRequest.value ? '开启系统通知' : '系统通知不可用，请保持页面打开'
 }
-
-const requestPermission = () => {
-  Notification.requestPermission().then(permission => {
+const requestPermission = async () => {
+  try {
+    await Notification.requestPermission()
     checkPermission()
-    if (permission === 'granted') {
-      new Notification('通知已开启', { body: '闹钟将通过系统通知提醒您' })
-    }
-  })
+  } catch {
+    canRequest.value = false
+    permissionBannerText.value = '请在浏览器设置中开启通知'
+  }
 }
 
 const formatSpecificDate = (dateStr: string | null | undefined): string => {
@@ -1047,10 +796,6 @@ const updateNextAlarmTip = () => {
 }
 
 const openModal = (alarm: Alarm | null = null) => {
-  if (Notification.permission !== 'granted') {
-    Notification.requestPermission()
-  }
-
   let timeStr = ''
   if (alarm) {
     editingId.value = alarm.id
@@ -1091,7 +836,7 @@ const openModal = (alarm: Alarm | null = null) => {
   }
 
   form.time = timeStr
-  initWheel(timeStr)
+  ;[selectedHour.value, selectedMinute.value] = timeStr.split(':').map(Number)
   isModalActive.value = true
 }
 
@@ -1172,7 +917,11 @@ const toggleDay = (day: number) => {
 }
 
 const saveAlarm = () => {
-  if (!form.time) return
+  form.time = [selectedHour.value, selectedMinute.value].map(n => String(n).padStart(2, '0')).join(':')
+  if (form.repeatMode === 'custom' && !form.days.length) {
+    openRepeatModal()
+    return
+  }
   closeAlarmContextMenu()
 
   const alarmData = {
@@ -1322,6 +1071,12 @@ const getDateForTimezoneOffset = (offset: number) => {
 }
 
 const updateClockDisplay = () => {
+  const now = new Date()
+  localTime.value = now.toTimeString().slice(0, 5)
+  localDate.value = now.toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' })
+  localHands.hour = now.getHours() * 30 + now.getMinutes() / 2
+  localHands.minute = now.getMinutes() * 6 + now.getSeconds() / 10
+  localHands.second = now.getSeconds() * 6
   const displayDate = getDateForTimezoneOffset(currentTimezoneOffset.value)
   currentTimeStr.value = displayDate.toLocaleTimeString('zh-CN', {
     hour: '2-digit',
@@ -1527,7 +1282,7 @@ const startAlarmChecker = () => {
       let shouldTrigger = false
 
       if (!mode) {
-        // 旧格式山容
+        // 兼容旧格式
         shouldTrigger = alarm.days.length === 0 || alarm.days.includes(currentDay)
       } else {
         switch (mode) {
@@ -1577,7 +1332,6 @@ const sendSwNotification = (alarm: Alarm, snoozeRemaining?: number) => {
   const body = `时间到了：${alarm.time}`
   const options: any = {
     body,
-    icon: 'https://cdn-icons-png.flaticon.com/512/899/899054.png',
     requireInteraction: true,
     data: { alarmId: alarm.id },
     actions: [
@@ -1586,13 +1340,13 @@ const sendSwNotification = (alarm: Alarm, snoozeRemaining?: number) => {
     ]
   }
 
-  if (swRegistration && Notification.permission === 'granted') {
-    swRegistration.showNotification(title, options)
-  } else if (Notification.permission === 'granted') {
-    // 降级：普通 Notification（无操作按钮）
-    new Notification(title, { body, icon: options.icon, requireInteraction: true })
-  }
   activeNotification.value = { alarm, snoozeRemaining: remaining }
+  if (swRegistration && notificationsEnabled()) {
+    void swRegistration.showNotification(title, options).catch(() => { /* 页内提醒仍然可用 */ })
+  } else if (notificationsEnabled()) {
+    // 降级：普通 Notification（无操作按钮）
+    try { new Notification(title, { body, requireInteraction: true }) } catch { /* 仅支持 SW 的浏览器 */ }
+  }
 }
 
 const dismissNotification = () => {
@@ -1631,71 +1385,11 @@ const initDatePicker = (dateStr: string | null | undefined) => {
     d = new Date()
     d.setDate(d.getDate() + 1)
   }
-  selectedYear.value = d.getFullYear()
+  selectedYear.value = Math.max(curYear, d.getFullYear())
   selectedMonth.value = d.getMonth() + 1
   selectedDay.value = d.getDate()
 
-  const yearIndex = yearList.findIndex(y => y === selectedYear.value)
-  yearOffset.value = -(Math.max(0, yearIndex)) * ITEM_HEIGHT + ITEM_HEIGHT * 2
-  monthOffset.value = -(selectedMonth.value - 1) * ITEM_HEIGHT + ITEM_HEIGHT * 2
-  dayOffset.value = -(selectedDay.value - 1) * ITEM_HEIGHT + ITEM_HEIGHT * 2
 }
-
-const handleDateWheel = (e: WheelEvent, type: 'year' | 'month' | 'day') => {
-  const delta = e.deltaY > 0 ? -ITEM_HEIGHT : ITEM_HEIGHT
-  updateDateOffset(type, delta)
-}
-
-const handleDateTouchStart = (e: TouchEvent, type: 'year' | 'month' | 'day') => {
-  dateDragging = true
-  dateDraggingType = type
-  dateStartY = e.touches[0].clientY
-  if (type === 'year') dateCurrentOffset = yearOffset.value
-  else if (type === 'month') dateCurrentOffset = monthOffset.value
-  else dateCurrentOffset = dayOffset.value
-}
-
-const handleDateTouchMove = (e: TouchEvent, type: 'year' | 'month' | 'day') => {
-  if (!dateDragging || dateDraggingType !== type) return
-  const deltaY = e.touches[0].clientY - dateStartY
-  if (type === 'year') yearOffset.value = dateCurrentOffset + deltaY
-  else if (type === 'month') monthOffset.value = dateCurrentOffset + deltaY
-  else dayOffset.value = dateCurrentOffset + deltaY
-}
-
-const handleDateTouchEnd = (type: 'year' | 'month' | 'day') => {
-  dateDragging = false
-  dateDraggingType = null
-  snapDateToGrid(type)
-}
-
-const updateDateOffset = (type: 'year' | 'month' | 'day', delta: number) => {
-  if (type === 'year') yearOffset.value += delta
-  else if (type === 'month') monthOffset.value += delta
-  else dayOffset.value += delta
-  snapDateToGrid(type)
-}
-
-const snapDateToGrid = (type: 'year' | 'month' | 'day') => {
-  if (type === 'year') {
-    let index = Math.round((yearOffset.value - ITEM_HEIGHT * 2) / -ITEM_HEIGHT)
-    index = Math.max(0, Math.min(yearList.length - 1, index))
-    yearOffset.value = -index * ITEM_HEIGHT + ITEM_HEIGHT * 2
-    selectedYear.value = yearList[index]
-  } else if (type === 'month') {
-    let index = Math.round((monthOffset.value - ITEM_HEIGHT * 2) / -ITEM_HEIGHT)
-    index = Math.max(0, Math.min(monthList.length - 1, index))
-    monthOffset.value = -index * ITEM_HEIGHT + ITEM_HEIGHT * 2
-    selectedMonth.value = monthList[index]
-  } else {
-    const maxDay = daysInSelectedMonth.value
-    let index = Math.round((dayOffset.value - ITEM_HEIGHT * 2) / -ITEM_HEIGHT)
-    index = Math.max(0, Math.min(maxDay - 1, index))
-    dayOffset.value = -index * ITEM_HEIGHT + ITEM_HEIGHT * 2
-    selectedDay.value = index + 1
-  }
-}
-
 
 const startClock = () => {
   updateClockDisplay()
@@ -1716,6 +1410,7 @@ const toggleStopwatch = () => {
     stopwatchRunning.value = false
     if (stopwatchInterval) clearInterval(stopwatchInterval)
     stopwatchAccumulated += Date.now() - stopwatchStartTime
+    stopwatchTime.value = stopwatchAccumulated
   } else {
     // 启动
     stopwatchRunning.value = true
@@ -1762,7 +1457,6 @@ const startPresetTimer = (seconds: number) => {
   timerInput.hours = Math.floor(seconds / 3600)
   timerInput.minutes = Math.floor((seconds % 3600) / 60)
   timerInput.seconds = seconds % 60
-  initTimerWheel(timerInput.hours, timerInput.minutes, timerInput.seconds)
   timerTotal.value = seconds
   timerRemaining.value = seconds
   timerRunning.value = true
@@ -1772,16 +1466,17 @@ const startPresetTimer = (seconds: number) => {
 
 const runTimer = () => {
   if (timerInterval) clearInterval(timerInterval)
+  const deadline = Date.now() + timerRemaining.value * 1000
   timerInterval = window.setInterval(() => {
-    if (timerRemaining.value > 0) {
-      timerRemaining.value--
-    } else {
+    timerRemaining.value = Math.max(0, Math.ceil((deadline - Date.now()) / 1000))
+    if (timerRemaining.value === 0) {
+      timerFinished.value = true
       timerRunning.value = false
       timerPaused.value = false
       if (timerInterval) clearInterval(timerInterval)
-      if (Notification.permission === 'granted') {
-        if (swRegistration) swRegistration.showNotification('计时结束', { body: '您的计时器已结束', requireInteraction: false })
-        else new Notification('计时结束', { body: '您的计时器已结束' })
+      if (notificationsEnabled()) {
+        if (swRegistration) void swRegistration.showNotification('计时结束').catch(() => {})
+        else try { new Notification('计时结束') } catch { /* 已显示页内提醒 */ }
       }
     }
   }, 1000)
@@ -1807,7 +1502,3 @@ const cancelTimer = () => {
   if (timerInterval) clearInterval(timerInterval)
 }
 </script>
-
-<style scoped>
-/* 样式已迁移到 style.scss */
-</style>

@@ -8,6 +8,7 @@
   >
     <header class="titlebar">
       <div class="window-controls">
+        <button class="files-toggle" :aria-expanded="sidebarOpen" @click="sidebarOpen = !sidebarOpen">文件</button>
         <button class="window-dot close" type="button" aria-label="Save and close current file" @click="saveAndCloseCurrentFile"></button>
         <button class="window-dot minimize" type="button" aria-label="Open repository" @click="openProjectLink"></button>
         <button class="window-dot maximize" type="button" aria-label="Open repository in a new tab" @click="openProjectLink"></button>
@@ -15,14 +16,20 @@
       <div class="titlebar-center">
         <span class="title-text">{{ titleText }}</span>
       </div>
-      <div class="titlebar-actions" aria-hidden="true"></div>
+      <div class="titlebar-actions">
+        <button type="button" title="从 JSON 备份合并文档，同名文件自动编号" :disabled="importing" @click="backupInput?.click()">导入</button>
+        <input ref="backupInput" type="file" accept=".json,application/json" hidden @change="importWorkspace">
+        <button type="button" title="下载全部文档及布局的 JSON 备份" :disabled="!files.length" @click="exportWorkspace">导出</button>
+        <button type="button" class="save" :disabled="!activeFile" @click="saveActiveFile">保存</button>
+      </div>
     </header>
 
-    <section class="workbench" :style="{ '--sidebar-width': `${sidebarWidth}px` }">
-      <aside class="sidebar" @mousedown="setActivePane('sidebar')">
+    <section :inert="importing" class="workbench" :style="{ '--sidebar-width': `${sidebarWidth}px` }">
+      <button v-if="sidebarOpen" class="backdrop" aria-label="关闭文件列表" @click="sidebarOpen = false"></button>
+      <aside class="sidebar" :class="{ open: sidebarOpen }" @mousedown="setActivePane('sidebar')">
         <div class="sidebar-header">
-          <span>Explorer</span>
-          <button class="sidebar-button icon-button" type="button" aria-label="New Markdown file" @click="startCreateFile">+</button>
+          <span>文件</span>
+          <button class="sidebar-button icon-button" type="button" aria-label="新建 Markdown 文件" @click="startCreateFile">+</button>
         </div>
 
         <div class="sidebar-section">
@@ -60,8 +67,8 @@
           </div>
 
           <div v-else class="empty-state">
-            <p>No Markdown files yet.</p>
-            <p>Create your first `.md` file to start writing.</p>
+            <p>暂无文档</p>
+            <p>点击 ＋ 新建 Markdown 文件。</p>
           </div>
         </div>
       </aside>
@@ -74,7 +81,7 @@
         <div class="editor-tabs">
           <div class="editor-tab is-active">
             <span class="file-icon">M</span>
-            <span class="tab-title">{{ activeFile?.name ?? 'No file open' }}</span>
+            <span class="tab-title">{{ activeFile?.name ?? '未打开文件' }}</span>
             <span v-if="activeFile?.dirty" class="tab-dirty"></span>
           </div>
         </div>
@@ -87,7 +94,7 @@
               @mousedown.middle.prevent="startMiddleScroll('editor', $event)"
             >
               <div v-if="!activeFile" class="pane-placeholder">
-                Create a Markdown file from the sidebar to start editing.
+                在文件列表中打开或新建文档。
               </div>
               <div v-show="!!activeFile" ref="editorHost" class="monaco-host"></div>
             </div>
@@ -104,7 +111,7 @@
               @mousedown.middle.prevent="startMiddleScroll('preview', $event)"
             >
               <div v-if="!activeFile" class="pane-placeholder">
-                The preview will appear here after you create a `.md` file.
+                文档预览会显示在这里。
               </div>
               <div
                 v-show="!!activeFile"
@@ -121,15 +128,16 @@
       </section>
     </section>
 
+    <div v-if="message" class="notice" role="status">{{ message }}</div>
     <footer class="status-bar">
       <div class="status-left">
         <span>Markdown</span>
         <span>{{ cursorStatus }}</span>
-        <span>{{ lineCount }} lines</span>
+        <span>{{ lineCount }} 行</span>
       </div>
       <div class="status-right">
         <span>Ctrl+S</span>
-        <span>{{ activeFile?.dirty ? 'Unsaved' : 'Saved' }}</span>
+        <span v-if="activeFile" title="停止编辑 1 分钟后自动保存">{{ activeFile.dirty ? '未保存' : '已保存' }}</span>
       </div>
     </footer>
 
@@ -138,8 +146,8 @@
       class="context-menu"
       :style="{ left: `${contextMenu.x}px`, top: `${contextMenu.y}px` }"
     >
-      <button class="context-menu-item" type="button" @click="beginRenameFromContext">Rename File</button>
-      <button class="context-menu-item danger" type="button" @click="deleteContextFile">Delete File</button>
+      <button class="context-menu-item" type="button" @click="beginRenameFromContext">重命名</button>
+      <button class="context-menu-item danger" type="button" @click="deleteContextFile">删除文件</button>
     </div>
 
     <div
@@ -147,9 +155,9 @@
       class="context-menu"
       :style="{ left: `${editorContextMenu.x}px`, top: `${editorContextMenu.y}px` }"
     >
-      <button class="context-menu-item" type="button" @click="copyFromEditor">Copy</button>
-      <button class="context-menu-item" type="button" @click="pasteIntoEditor">Paste</button>
-      <button class="context-menu-item" type="button" @click="cutFromEditor">Cut</button>
+      <button class="context-menu-item" type="button" @click="copyFromEditor">复制</button>
+      <button class="context-menu-item" type="button" @click="pasteIntoEditor">粘贴</button>
+      <button class="context-menu-item" type="button" @click="cutFromEditor">剪切</button>
     </div>
   </main>
 </template>

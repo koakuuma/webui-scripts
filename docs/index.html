@@ -1,15 +1,77 @@
-
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Tool List</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WebUI 工具箱</title>
+  <link rel="stylesheet" href="./index.css">
 </head>
 <body>
-  <h1>Tool List</h1>
-  <ul>
-    <li><a href="./alarm-manager/">alarm-manager</a></li><li><a href="./all-black/">all-black</a></li><li><a href="./calabi-yau-rhythm-pad/">calabi-yau-rhythm-pad</a></li><li><a href="./keyboard-tester/">keyboard-tester</a></li><li><a href="./markdown-editor/">markdown-editor</a></li>
-  </ul>
+  <header><nav>
+    <span class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-5 9 5-9 5zM3 12l9 5 9-5M3 16l9 5 9-5"/></svg>WebUI</span>
+    <a href="https://github.com/koakuuma/webui-scripts" target="_blank" rel="noopener">GitHub
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg>
+    </a>
+  </nav></header>
+  <main>
+    <div class="heading">
+      <h1>工具箱</h1>
+      <label><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+        <input type="search" placeholder="搜索工具" aria-label="搜索工具"><kbd>/</kbd>
+      </label>
+    </div>
+    <section aria-label="全部工具"><a class="tool alarm-manager" href="./alarm-manager/" data-terms="alarm-manager clock timer">
+      <div class="art" aria-hidden="true"><div class="dial"><i style="--i:0">12</i><i style="--i:1">1</i><i style="--i:2">2</i><i style="--i:3">3</i><i style="--i:4">4</i><i style="--i:5">5</i><i style="--i:6">6</i><i style="--i:7">7</i><i style="--i:8">8</i><i style="--i:9">9</i><i style="--i:10">10</i><i style="--i:11">11</i><b></b></div><div class="widget">07:30 <em></em><small>起床 · 工作日</small></div></div>
+      <div class="caption"><h2>闹钟管理</h2><p>世界时钟、闹钟、秒表与计时器</p>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+      </div>
+    </a>
+<a class="tool calabi-yau-rhythm-pad" href="./calabi-yau-rhythm-pad/" data-terms="calabi-yau-rhythm-pad 音乐 节奏">
+      <div class="art" aria-hidden="true"><div class="pads"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i><i style="--i:6"></i><i style="--i:7"></i><i style="--i:8"></i><i style="--i:9"></i><i style="--i:10"></i><i style="--i:11"></i><i style="--i:12"></i><i style="--i:13"></i><i style="--i:14"></i><i style="--i:15"></i></div></div>
+      <div class="caption"><h2>卡拉彼丘 Pad 琴</h2><p>轻触 16 个打击垫，演奏你的旋律</p>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+      </div>
+    </a>
+<a class="tool keyboard-tester" href="./keyboard-tester/" data-terms="keyboard-tester 按键">
+      <div class="art" aria-hidden="true"><div class="keys"><i>Q</i><i>W</i><i>E</i><i>R</i><i>T</i><i>Y</i><i>A</i><i>S</i><i>D</i><i>F</i><i>G</i><i>H</i><i>Z</i><i>X</i><i>C</i><i>V</i><i>B</i><i>N</i></div></div>
+      <div class="caption"><h2>键盘测试</h2><p>检查每个按键的按下与回弹</p>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+      </div>
+    </a>
+<a class="tool markdown-editor" href="./markdown-editor/" data-terms="markdown-editor md 预览 渲染">
+      <div class="art" aria-hidden="true"><div class="paper"><b>#</b> Markdown<div></div><div></div><strong>✓</strong> Task list</div></div>
+      <div class="caption"><h2>Markdown 编辑器</h2><p>分屏写作与实时预览</p>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+      </div>
+    </a>
+<a class="tool all-black" href="./all-black/" data-terms="all-black 黑屏">
+      <div class="art" aria-hidden="true"><div class="eclipse"></div></div>
+      <div class="caption"><h2>All Black</h2><p>一键切换全屏黑幕</p>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+      </div>
+    </a></section>
+    <p id="empty" role="status" hidden>没有找到匹配的工具</p>
+  </main>
+  <script>
+    const input = document.querySelector('input')
+    const links = [...document.querySelectorAll('.tool')]
+    function filter() {
+      const term = input.value.toLowerCase().replace(/\s/g, '')
+      for (const a of links) {
+        const caption = a.querySelector('.caption').textContent
+        a.hidden = !(a.dataset.terms + caption).toLowerCase().replace(/\s/g, '').includes(term)
+      }
+      document.querySelector('#empty').hidden = links.some(a => !a.hidden)
+    }
+    input.addEventListener('input', filter)
+    window.addEventListener('pageshow', filter)
+    document.addEventListener('keydown', event => {
+      if (event.key === '/' && document.activeElement !== input && !event.ctrlKey && !event.metaKey) {
+        event.preventDefault()
+        input.focus()
+      }
+      if (event.key === 'Enter' && event.target === input && !event.isComposing) links.find(a => !a.hidden)?.click()
+    })
+  </script>
 </body>
 </html>

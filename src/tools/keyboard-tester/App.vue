@@ -13,9 +13,9 @@
     </div>
 
     <section ref="viewportRef" class="keyboard-viewport" tabindex="-1" @pointerdown="focusViewport">
-      <div class="keyboard-shell-frame">
-        <div class="keyboard-scale" :style="scaleStyle">
-          <div ref="deckRef" class="keyboard-deck">
+      <div ref="deckRef" class="keyboard-shell-frame" :style="scaleStyle">
+        <div class="keyboard-scale">
+          <div class="keyboard-deck">
             <div class="keyboard-grid">
               <div class="function-main">
                 <template v-for="(item, itemIndex) in functionMainRow" :key="`fn-main-${itemIndex}`">
@@ -52,6 +52,10 @@
                     <span class="keycap-label">{{ item.label }}</span>
                   </div>
                 </div>
+              </div>
+
+              <div class="knobs" aria-hidden="true">
+                <i v-for="angle in [-45, 20, 65]" :key="angle" :style="{ '--angle': angle + 'deg' }"></i>
               </div>
 
               <div class="alpha-block">
@@ -272,6 +276,13 @@ const scheduleLongPress = (code: string) => {
   longPressTimers.set(code, timer)
 }
 
+const flashTimers = new Map<string, number>()
+const releaseKey = (code: string) => {
+  clearTimeout(flashTimers.get(code))
+  flashTimers.delete(code)
+  keyStates[code].pressed = false
+}
+
 const handleKeydown = (event: KeyboardEvent) => {
   const { code } = event
 
@@ -280,11 +291,12 @@ const handleKeydown = (event: KeyboardEvent) => {
   }
 
   blockBrowserBehavior(event)
+  if (event.repeat) return
+  clearLongPressTimer(code)
   scheduleLongPress(code)
-
-  if (event.repeat || keyStates[code].pressed) {
-    return
-  }
+  // Limit the white flash even when the OS consumes keyup (e.g. shortcuts).
+  clearTimeout(flashTimers.get(code))
+  flashTimers.set(code, window.setTimeout(() => releaseKey(code), 135))
 
   keyStates[code].pressed = true
   keyStates[code].tested = true
@@ -304,10 +316,12 @@ const handleKeyup = (event: KeyboardEvent) => {
     longPressTriggered.delete(code)
   }
 
-  keyStates[code].pressed = false
+  releaseKey(code)
 }
 
 const handleBlur = () => {
+  flashTimers.forEach(timer => clearTimeout(timer))
+  flashTimers.clear()
   clearPressedStates()
   longPressTimers.forEach((timer) => {
     window.clearTimeout(timer)
@@ -369,15 +383,18 @@ onMounted(async () => {
   window.addEventListener('keydown', handleKeydown, { capture: true })
   window.addEventListener('keyup', handleKeyup, { capture: true })
   window.addEventListener('blur', handleBlur)
+  window.addEventListener('pagehide', handleBlur)
   document.addEventListener('visibilitychange', handleBlur)
 })
 
 onUnmounted(() => {
+  handleBlur()
   resizeObserver?.disconnect()
   window.removeEventListener('resize', scheduleScaleUpdate)
   window.removeEventListener('keydown', handleKeydown, { capture: true })
   window.removeEventListener('keyup', handleKeyup, { capture: true })
   window.removeEventListener('blur', handleBlur)
+  window.removeEventListener('pagehide', handleBlur)
   document.removeEventListener('visibilitychange', handleBlur)
 
   if (rafId) {

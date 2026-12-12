@@ -1,35 +1,37 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import fs from 'node:fs'
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+const src = new URL('../src/', import.meta.url)
+const docs = new URL('../docs/', import.meta.url)
+const tools = fs.readdirSync(new URL('tools/', src), { withFileTypes: true })
+  .filter(entry => entry.isDirectory() && fs.existsSync(new URL(`tools/${entry.name}/index.ts`, src)))
+  .map(entry => entry.name)
 
-const toolsDir = path.resolve(__dirname, '../src/tools');
-const docsDir = path.resolve(__dirname, '../docs');
-const tools = fs.readdirSync(toolsDir).filter(file => fs.statSync(path.join(toolsDir, file)).isDirectory());
-
-const html = `
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Tool List</title>
-</head>
-<body>
-  <h1>Tool List</h1>
-  <ul>
-    ${tools.map(tool => `<li><a href="./${tool}/">${tool}</a></li>`).join('')}
-  </ul>
-</body>
-</html>
-`;
-
-if (!fs.existsSync(docsDir)) {
-  fs.mkdirSync(docsDir);
+const clock = Array.from({ length: 12 }, (_, i) =>
+  `<i style="--i:${i}">${i || 12}</i>`).join('')
+const pads = Array.from({ length: 16 }, (_, i) => `<i style="--i:${i}"></i>`).join('')
+const keyboard = Array.from('QWERTYASDFGHZXCVBN', letter => `<i>${letter}</i>`).join('')
+const gallery = {
+  'alarm-manager': ['闹钟管理', '世界时钟、闹钟、秒表与计时器', 'clock timer',
+    `<div class="dial">${clock}<b></b></div><div class="widget">07:30 <em></em><small>起床 · 工作日</small></div>`],
+  'calabi-yau-rhythm-pad': ['卡拉彼丘 Pad 琴', '轻触 16 个打击垫，演奏你的旋律', '音乐 节奏',
+    `<div class="pads">${pads}</div>`],
+  'keyboard-tester': ['键盘测试', '检查每个按键的按下与回弹', '按键',
+    `<div class="keys">${keyboard}</div>`],
+  'markdown-editor': ['Markdown 编辑器', '分屏写作与实时预览', 'md 预览 渲染',
+    '<div class="paper"><b>#</b> Markdown<div></div><div></div><strong>✓</strong> Task list</div>'],
+  'all-black': ['All Black', '一键切换全屏黑幕', '黑屏', '<div class="eclipse"></div>']
 }
-
-fs.writeFileSync(path.join(docsDir, 'index.html'), html);
-
-console.log('index.html generated successfully!');
+const cards = [...new Set([...Object.keys(gallery), ...tools])].filter(id => tools.includes(id))
+  .map(id => {
+    const [name, detail, keywords, art] = gallery[id] ?? [id, '', '', '']
+    return `<a class="tool ${id}" href="./${id}/" data-terms="${id} ${keywords}">
+      <div class="art" aria-hidden="true">${art}</div>
+      <div class="caption"><h2>${name}</h2><p>${detail}</p>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+      </div>
+    </a>`
+  }).join('\n')
+fs.mkdirSync(docs, { recursive: true })
+const template = fs.readFileSync(new URL('index.html', src), 'utf8')
+fs.writeFileSync(new URL('index.html', docs), template.replace('<!-- tools -->', cards))
+fs.copyFileSync(new URL('index.css', src), new URL('index.css', docs))

@@ -94,7 +94,7 @@ body {
   place-items: center;
   width: 100%;
   height: 100%;
-  padding: clamp(20px, 3vw, 44px);
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   background: transparent;
   box-shadow: none;
   overflow: hidden;
@@ -109,6 +109,7 @@ body {
 
 .keyboard-shell-frame {
   display: inline-grid;
+  width: max-content;
   padding: 18px;
   border: 1px solid var(--frame-border);
   border-radius: 28px;
@@ -202,7 +203,6 @@ body {
     inset 0 1px 0 rgba(255, 255, 255, 0.03),
     0 8px 14px var(--idle-shadow);
   overflow: hidden;
-  will-change: transform, background, box-shadow;
   transition: none;
 }
 
@@ -293,24 +293,37 @@ body {
   color: var(--text-inverse);
 }
 
-.ambient {
-  display: none;
-}
+.knobs {
+  grid-area: 1 / 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  height: var(--key-height);
 
-.ambient-a {
-  top: -80px;
-  left: -60px;
-  width: 220px;
-  height: 220px;
-  background: rgba(255, 255, 255, 0.42);
-}
-
-.ambient-b {
-  right: -80px;
-  bottom: -80px;
-  width: 260px;
-  height: 260px;
-  background: rgba(186, 197, 208, 0.34);
+  i {
+    width: calc(var(--key-height) - 4px);
+    aspect-ratio: 1;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: repeating-conic-gradient(#343535 0deg 3deg, #80807e 3deg 6deg);
+    box-shadow: 0 2px 2px #232223, 0 5px 7px #0006, 0 -1px 1px #fff8;
+  }
+  i::before, i::after { content: ''; grid-area: 1 / 1 }
+  i::before {
+    width: 88%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: conic-gradient(#343436, #656668, #28292b, #515254, #343436);
+    box-shadow: 0 0 0 1px #141414, inset 0 1px 2px #fff6;
+  }
+  i::after {
+    width: 3px;
+    height: 23%;
+    border-radius: 2px;
+    background: #fff1d9;
+    transform: rotate(var(--angle)) translateY(-130%);
+  }
 }
 
 @media (max-width: 1400px) {
@@ -338,6 +351,6 @@ body {
   }
 
   .keyboard-viewport {
-    padding: 28px 10px 10px;
+
   }
 }

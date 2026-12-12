@@ -1,4 +1,5 @@
 ﻿import { defineComponent, computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
+import DOMPurify from 'dompurify'
 import MarkdownIt from 'markdown-it'
 import hljs from 'highlight.js'
 import * as monaco from 'monaco-editor'
@@ -16,6 +17,8 @@ type MarkdownFileRecord = {
   name: string
   content: string
   updatedAt: number
+  order: number
+  example?: boolean
   dirty?: boolean
   manualName?: boolean
 }
@@ -26,60 +29,51 @@ const STORE_NAME = 'files'
 const SETTINGS_STORE = 'settings'
 const ACTIVE_FILE_KEY = 'markdown-editor-active-file-id'
 const WORKSPACE_INIT_KEY = 'markdown-editor-workspace-initialized'
-const DEFAULT_FILE_NAME = 'Markdown Example.md'
+const DEFAULT_FILE_NAME = 'Markdown 快速开始.md'
 const DEFAULT_UNTITLED_PREFIX = 'Untitled'
 const MIN_SIDEBAR_WIDTH = 200
 const MAX_SIDEBAR_WIDTH = 520
 const MIN_PREVIEW_WIDTH = 280
 const PROJECT_URL = 'https://github.com/koakuuma/webui-scripts'
-const DEFAULT_NEW_FILE_CONTENT = `# Markdown Example
+const EXAMPLE_CONTENT = `# Markdown 快速开始
 
-Welcome to this Markdown workspace.
-欢迎使用这个 Markdown 工作区。
-## Basic Formatting
-## 基础格式
+点击文件列表中的 **＋** 新建文档。第一行的一级标题会成为文件名，也可以右键重命名。
 
-- Bold: **important**
-- 加粗：**important**
-- Italic: *note*
-- 斜体：*note*
-- Inline code: \`npm run dev\`
-- 行内代码：\`npm run dev\`
+## 保存与迁移
 
-## Checklist
-## 检查清单
-- [x] Live preview
-- [x] 实时预览
-- [x] Ctrl+S save
-- [x] Ctrl+S 保存
-- [x] IndexedDB persistence
-- [x] IndexedDB 持久化
-## Code Block
-## 代码块
+- [x] 按 Ctrl+S 或 ⌘S 立即保存
+- [x] 停止输入 1 分钟后自动保存
+- [ ] 点击「导出」备份全部文档
+
+> 换设备时，在新浏览器中点击「导入」，选择备份的 JSON 文件。
+
+## 代码与公式
+
 \`\`\`ts
-export function greet(name: string) {
-  return \`Hello, \${name}\`
-}
+const square = (x: number) => x ** 2
 \`\`\`
 
-## Quote
-## 引用
+勾股定理 $a^2 + b^2 = c^2$
 
-> Markdown lets you focus on writing.
-> Markdown 让你更专注于写作。
-## Table
 ## 表格
 
-| Section | Status |
+| 操作 | 写法 |
 | --- | --- |
-| Editor | Ready |
-| Preview | Synced |
-
-| 项目 | 状态 |
-| --- | --- |
-| 编辑器 | 就绪 |
-| 预览区 | 已同步 |
+| 加粗 | \`**文字**\` |
+| 斜体 | \`*文字*\` |
 `
+
+const sidebarOpen = ref(false)
+const importing = ref(false)
+const message = ref('')
+const backupInput = ref<HTMLInputElement>()
+const saveTimers = new Map<string, number>()
+let messageTimer = 0
+function notify(text: string) {
+  clearTimeout(messageTimer)
+  message.value = text
+  messageTimer = window.setTimeout(() => { message.value = '' }, 4000)
+}
 
 const editorHost = ref<HTMLElement | null>(null)
 const previewScrollContainer = ref<HTMLElement | null>(null)
@@ -256,24 +250,27 @@ async function withStore<T>(mode: IDBTransactionMode, handler: (store: IDBObject
     const store = transaction.objectStore(STORE_NAME)
     const request = handler(store)
 
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error)
+    transaction.oncomplete = () => resolve(request.result)
+    transaction.onabort = () => reject(transaction.error)
   })
 }
 
 async function getAllFiles() {
   const result = await withStore<MarkdownFileRecord[]>('readonly', (store) => store.getAll())
-  return result.sort((a, b) => b.updatedAt - a.updatedAt)
+  // Legacy workspaces used updatedAt as the order. Freeze it before the next edit.
+  for (const file of result) file.order ??= file.updatedAt
+  return result.sort((a, b) => b.order - a.order || a.id.localeCompare(b.id))
+}
+
+function persistRecord(file: MarkdownFileRecord) {
+  return {
+    id: file.id, name: file.name, content: file.content, order: file.order,
+    updatedAt: file.updatedAt, manualName: file.manualName ?? false, example: file.example ?? false
+  }
 }
 
 async function putFile(file: MarkdownFileRecord) {
-  await withStore<IDBValidKey>('readwrite', (store) => store.put({
-    id: file.id,
-    name: file.name,
-    content: file.content,
-    updatedAt: file.updatedAt,
-    manualName: file.manualName ?? false
-  }))
+  await withStore<IDBValidKey>('readwrite', store => store.put(file))
 }
 
 async function deleteFile(id: string) {
@@ -310,7 +307,8 @@ function createFileRecord(name: string): MarkdownFileRecord {
   return {
     id: crypto.randomUUID(),
     name,
-    content: DEFAULT_NEW_FILE_CONTENT,
+    content: '',
+    order: Math.max(Date.now(), (files.value[0]?.order ?? 0) + 1),
     updatedAt: Date.now(),
     dirty: true,
     manualName: false
@@ -424,7 +422,8 @@ function createEditor() {
     file.updatedAt = Date.now()
     file.dirty = true
     applyAutoFileName(file)
-    files.value = [...files.value]
+    file.example = false
+    queueSave(file)
     updateUntypedFenceDecorations()
   })
 
@@ -459,7 +458,7 @@ function syncEditorWithActiveFile() {
   suppressEditorChange = false
   updateUntypedFenceDecorations()
 
-  if (activeFile.value) {
+  if (activeFile.value && !window.matchMedia('(pointer: coarse)').matches) {
     window.setTimeout(() => editorInstance.value?.focus(), 0)
   }
 }
@@ -570,20 +569,23 @@ function applyAutoFileName(file: MarkdownFileRecord) {
 function renderMarkdownNow(version: number) {
   const file = activeFile.value
   renderedCodeBlocks = []
-  renderedContent.value = file ? md.render(file.content) : ''
-
-  nextTick(() => {
-    if (version !== renderVersion) return
-    if (!preview.value) return
-
-    renderMathInElement(preview.value, {
+  // Render math before Vue assigns innerHTML so subsequent updates keep the typeset nodes.
+  const article = document.createElement('article')
+  if (file) {
+    article.innerHTML = DOMPurify.sanitize(md.render(file.content), {
+      USE_PROFILES: { html: true }, FORBID_TAGS: ['style', 'form'], FORBID_ATTR: ['style']
+    })
+    renderMathInElement(article, {
       delimiters: [
         { left: '$$', right: '$$', display: true },
         { left: '$', right: '$', display: false }
       ],
       throwOnError: false
     })
-
+  }
+  renderedContent.value = article.innerHTML
+  nextTick(() => {
+    if (version !== renderVersion || !preview.value) return
     const images = preview.value.querySelectorAll('img')
     images.forEach((image) => {
       image.addEventListener('load', buildScrollMap, { once: true })
@@ -661,30 +663,148 @@ function setActivePane(pane: 'editor' | 'preview' | 'sidebar') {
 async function startCreateFile() {
   closeContextMenu()
   cancelRenameFile()
+  sidebarOpen.value = false
   const file = createFileRecord(generateUntitledFileName())
   files.value = [file, ...files.value]
   activeFileId.value = file.id
   localStorage.setItem(ACTIVE_FILE_KEY, file.id)
-  syncEditorWithActiveFile()
-  scheduleRenderMarkdown(0)
   await saveActiveFile()
 }
 
 function selectFile(fileId: string) {
+  sidebarOpen.value = false
   activePane.value = 'sidebar'
   activeFileId.value = fileId
   localStorage.setItem(ACTIVE_FILE_KEY, fileId)
 }
 
+function cancelSave(id: string) {
+  clearTimeout(saveTimers.get(id))
+  saveTimers.delete(id)
+}
+
+function queueSave(file: MarkdownFileRecord) {
+  cancelSave(file.id)
+  saveTimers.set(file.id, window.setTimeout(() => saveFile(file), 60_000))
+}
+
+async function saveFile(file: MarkdownFileRecord) {
+  cancelSave(file.id)
+  const snapshot = persistRecord(file)
+  try {
+    await putFile(snapshot)
+    if (snapshot.content === file.content && snapshot.name === file.name && snapshot.updatedAt === file.updatedAt) file.dirty = false
+    return true
+  } catch {
+    file.dirty = true
+    notify('保存失败，请检查浏览器存储空间或导出备份')
+    return false
+  }
+}
+
 async function saveActiveFile() {
   const file = activeFile.value
-  if (!file) return
+  if (!file) return false
+  return saveFile(file)
+}
 
-  applyAutoFileName(file)
-  file.updatedAt = Date.now()
-  file.dirty = false
-  await putFile(file)
-  files.value = [...files.value].sort((a, b) => b.updatedAt - a.updatedAt)
+function flushChanges() {
+  for (const file of files.value) {
+    if (file.dirty) void saveFile(file)
+  }
+}
+
+function handleVisibility() {
+  if (document.hidden) flushChanges()
+}
+
+const BACKUP_FORMAT = 'webui-markdown'
+function exportWorkspace() {
+  const backup = {
+    format: BACKUP_FORMAT, version: 1,
+    activeIndex: files.value.findIndex(file => file.id === activeFileId.value),
+    layout: { sidebarWidth: sidebarWidth.value, previewWidth: previewWidth.value },
+    files: files.value.map(({ name, content, manualName, updatedAt }) => ({ name, content, manualName: manualName ?? false, updatedAt }))
+  }
+  const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }))
+  const link = document.createElement('a')
+  link.download = 'Markdown-' + new Date().toISOString().slice(0, 10) + '.json'
+  link.href = url
+  link.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 30_000)
+}
+
+function parseBackup(text: string) {
+  const data = JSON.parse(text)
+  if (data?.format !== BACKUP_FORMAT || data.version !== 1 || !Array.isArray(data.files) ||
+    !Number.isInteger(data.activeIndex) || data.activeIndex < -1 || data.activeIndex >= data.files.length ||
+    !Number.isFinite(data.layout?.sidebarWidth) || !Number.isFinite(data.layout?.previewWidth)) {
+    throw new Error('Invalid workspace')
+  }
+  const records: MarkdownFileRecord[] = data.files.map((item: MarkdownFileRecord) => {
+    if (!item || typeof item.name !== 'string' || !normalizeFileName(item.name) ||
+      typeof item.content !== 'string' || !Number.isFinite(item.updatedAt) ||
+      typeof item.manualName !== 'boolean') throw new Error('Invalid file')
+    return {
+      id: crypto.randomUUID(), name: normalizeFileName(item.name), content: item.content,
+      updatedAt: item.updatedAt, manualName: item.manualName, order: 0
+    }
+  })
+  return {
+    records, activeIndex: data.activeIndex as number,
+    layout: {
+      sidebarWidth: Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, data.layout.sidebarWidth)),
+      previewWidth: Math.min(10000, Math.max(MIN_PREVIEW_WIDTH, data.layout.previewWidth))
+    }
+  }
+}
+
+async function importWorkspace(event: Event) {
+  const input = event.target as HTMLInputElement
+  const source = input.files?.[0]
+  input.value = ''
+  if (!source || importing.value) return
+  importing.value = true
+  try {
+    const { records, activeIndex, layout } = parseBackup(await source.text())
+    if (!records.length) return notify('备份中没有文档')
+    const example = files.value.length === 1 && files.value[0].example ? files.value[0] : null
+    const existing = example ? [] : files.value
+    const additions: MarkdownFileRecord[] = []
+    const names = new Set(existing.map(f => f.name.toLowerCase()))
+    const activeIds = records.map(file => {
+      const match = existing.find(f => f.name === file.name && f.content === file.content)
+      if (match) return match.id
+      const base = file.name.slice(0, -3)
+      let n = 2
+      while (names.has(file.name.toLowerCase())) file.name = `${base} ${n++}.md`
+      names.add(file.name.toLowerCase())
+      additions.push(file)
+      return file.id
+    })
+    const first = Math.max(Date.now(), existing[0]?.order ?? 0) + additions.length
+    additions.forEach((file, i) => { file.order = first - i })
+
+    const db = await openDatabase()
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction([STORE_NAME, SETTINGS_STORE], 'readwrite')
+      tx.oncomplete = () => resolve()
+      tx.onabort = () => reject(tx.error)
+      const store = tx.objectStore(STORE_NAME)
+      if (example) store.delete(example.id)
+      for (const file of additions) store.add(file)
+      tx.objectStore(SETTINGS_STORE).put({ key: 'layout', value: layout })
+    })
+    files.value = [...additions, ...existing]
+    sidebarWidth.value = layout.sidebarWidth
+    previewWidth.value = layout.previewWidth
+    selectFile(activeIds[activeIndex] ?? activeIds[0])
+    notify(`已导入 ${additions.length} 个文件，跳过 ${records.length - additions.length} 个重复文件`)
+  } catch {
+    notify('导入失败，请检查备份格式和浏览器存储空间')
+  } finally {
+    importing.value = false
+  }
 }
 
 async function persistLayout() {
@@ -703,6 +823,8 @@ async function loadWorkspace() {
   }
   if (!files.value.length && !localStorage.getItem(WORKSPACE_INIT_KEY)) {
     const defaultFile = createFileRecord(DEFAULT_FILE_NAME)
+    defaultFile.content = EXAMPLE_CONTENT
+    defaultFile.example = true
     defaultFile.dirty = false
     await putFile(defaultFile)
     files.value = [defaultFile]
@@ -745,9 +867,7 @@ function startMiddleScroll(target: 'editor' | 'preview', event: MouseEvent) {
 }
 
 async function saveAndCloseCurrentFile() {
-  if (activeFile.value?.dirty) {
-    await saveActiveFile()
-  }
+  if (activeFile.value?.dirty && !(await saveActiveFile())) return
 
   activeFileId.value = ''
   localStorage.removeItem(ACTIVE_FILE_KEY)
@@ -768,8 +888,8 @@ function openFileContextMenu(event: MouseEvent, fileId: string) {
   closeEditorContextMenu(false)
   contextMenu.value = {
     visible: true,
-    x: event.clientX,
-    y: event.clientY,
+    x: Math.min(event.clientX, window.innerWidth - 160),
+    y: Math.min(event.clientY, window.innerHeight - 110),
     fileId
   }
 }
@@ -791,8 +911,8 @@ function openEditorContextMenu(event: MouseEvent) {
   closeContextMenu(false)
   editorContextMenu.value = {
     visible: true,
-    x: event.clientX,
-    y: event.clientY
+    x: Math.min(event.clientX, window.innerWidth - 160),
+    y: Math.min(event.clientY, window.innerHeight - 110)
   }
 }
 
@@ -838,8 +958,9 @@ async function confirmRenameFile() {
     file.name = nextName
     file.manualName = true
     file.updatedAt = Date.now()
-    await putFile(file)
-    files.value = [...files.value]
+    file.example = false
+    file.dirty = true
+    await saveFile(file)
   }
 
   cancelRenameFile()
@@ -855,6 +976,7 @@ async function deleteContextFile() {
   const fileId = contextMenu.value.fileId
   if (!fileId) return
 
+  cancelSave(fileId)
   await deleteFile(fileId)
   files.value = files.value.filter((item) => item.id !== fileId)
 
@@ -1044,6 +1166,11 @@ async function handleKeydown(event: KeyboardEvent) {
     return
   }
 
+  if (event.key === 'Escape') {
+    sidebarOpen.value = false
+    closeContextMenu()
+    closeEditorContextMenu()
+  }
   if (event.key === 'Delete' && !isTypingTarget && activePane.value === 'sidebar' && activeFile.value) {
     event.preventDefault()
     contextMenu.value.fileId = activeFile.value.id
@@ -1078,7 +1205,9 @@ onMounted(async () => {
   syncEditorWithActiveFile()
   scheduleRenderMarkdown(0)
   window.addEventListener('resize', handleResize)
-  window.addEventListener('keydown', handleKeydown)
+  window.addEventListener('keydown', handleKeydown, true)
+  window.addEventListener('pagehide', flushChanges)
+  document.addEventListener('visibilitychange', handleVisibility)
   window.addEventListener('mousemove', handlePointerMove)
   window.addEventListener('mouseup', stopSidebarResize)
   window.addEventListener('mousedown', handleGlobalPointerDown)
@@ -1086,7 +1215,12 @@ onMounted(async () => {
 
 onUnmounted(() => {
   window.removeEventListener('resize', handleResize)
-  window.removeEventListener('keydown', handleKeydown)
+  window.removeEventListener('keydown', handleKeydown, true)
+  window.removeEventListener('pagehide', flushChanges)
+  document.removeEventListener('visibilitychange', handleVisibility)
+  flushChanges()
+  clearTimeout(messageTimer)
+  saveTimers.forEach(timer => clearTimeout(timer))
   window.removeEventListener('mousemove', handlePointerMove)
   window.removeEventListener('mouseup', stopSidebarResize)
   window.removeEventListener('mousedown', handleGlobalPointerDown)
@@ -1111,6 +1245,7 @@ watch(browserTitle, (value) => {
 }, { immediate: true })
 
     return {
+      backupInput, exportWorkspace, importWorkspace, importing, sidebarOpen, message, saveActiveFile,
       activePane,
       titleText,
       sidebarWidth,
