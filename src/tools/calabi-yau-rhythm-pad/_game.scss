@@ -67,7 +67,7 @@
     button { display:grid; place-items:center; width:100%; min-height:0; border-radius:.6cqw }
     span {
       display:grid; place-items:center; width:65%; height:68%; border-radius:.45cqw;
-      font-size:clamp(10px,2.4cqw,14px); font-weight:650; letter-spacing:.06em; line-height:1;
+      grid-template-rows:minmax(0,1fr);
       background:linear-gradient(#ffffff25,transparent),var(--key); color:#28201c;
       box-shadow:0 0 0 .4cqw #533927,0 .25cqw 0 .6cqw #b08c6c,inset 0 .23cqw .3cqw #ffffff55,inset 0 -.35cqw .3cqw #30241438;
     }
@@ -75,11 +75,11 @@
     .copy { --key:#95c3c2 }
     .learn { --key:#dbabae }
     .stop,.retry { --key:#e7a998 }
-    button:not(.play,.replay) svg { display:none }
+    span svg { height:72%; width:58%; stroke-width:2; filter:drop-shadow(0 1px #fff3) }
     .play span,.replay span { display:none }
     .replay svg { fill:none; stroke-width:2.1 }
     .learn[aria-pressed=true] span { --key:#ffbb83 }
-    :disabled span { opacity:.68 }
+    button:disabled { opacity:.68 }
     .record[aria-pressed=true] span {
       background:#c2382a; color:white; box-shadow:0 0 0 .4cqw #533927,0 0 2cqw #ff775e;
     }
@@ -105,11 +105,11 @@
   .board { aspect-ratio:1.08; gap:5cqw 3cqw; padding-right:5%; padding-left:23% }
   .studio:not(.learning) .board button strong { letter-spacing:0 }
   .learning .board button span { font-size:max(8px,1.95cqw) }
-  .console .monitor span { width:75%; height:73%; font-size:clamp(10px,3.25cqw,14px) }
+  .console .monitor span { width:75%; height:73% }
 }
 @media (max-height:675px) and (orientation:landscape) {
   .board { aspect-ratio:1.46; gap:3.5cqw 4cqw; padding:5% 5% 6% 24% }
-  .console .monitor span { width:73%; height:75%; font-size:clamp(10px,3cqw,14px) }
+  .console .monitor span { width:73%; height:75% }
 }
 
 .console .mix { position:relative }

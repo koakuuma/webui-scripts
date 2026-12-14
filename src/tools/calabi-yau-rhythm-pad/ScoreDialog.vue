@@ -1,13 +1,44 @@
 <template>
   <dialog ref="box" aria-labelledby="dialogTitle" @click.self="box?.close()" @close="request++">
-    <form @submit.prevent="submit">
+    <form v-if="market" class="market" @submit.prevent>
       <div class="dialog-title">
-        <h2 id="dialogTitle">{{ manual ? '请手动复制琴谱' : '请粘贴琴谱' }}</h2>
+        <button type="button" aria-label="返回导入琴谱" @click="showMarket(false)">
+          <svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>
+        </button>
+        <h2 id="dialogTitle">琴谱市场</h2>
         <button type="button" aria-label="关闭" @click="box?.close()">
           <svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg>
         </button>
       </div>
-      <textarea ref="editor" v-model="field" :readonly="manual" spellcheck="false" autofocus
+      <input v-if="scores.length > 1" v-model="query" type="search" placeholder="搜索曲名" aria-label="搜索曲名">
+      <p role="status" :class="{ invalid: marketError }">
+        {{ marketError || (matches.length ? '载入后，按播放键或空格开始演奏。' : '没有找到匹配的琴谱') }}
+      </p>
+      <ul>
+        <li v-for="score in matches" :key="score.url">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17V6l12-3v12M9 10l12-3"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="18" cy="16" rx="3" ry="2.5"/></svg>
+          <div><strong>{{ score.name }}</strong>
+            <a :href="score.url" :download="score.name + '.txt'">下载 TXT</a>
+          </div>
+          <button type="button" :aria-label="'载入 ' + score.name" :disabled="!!loading" @click="choose(score.url)">
+            {{ loading === score.url ? '载入中…' : '载入' }}
+          </button>
+        </li>
+      </ul>
+    </form>
+    <form v-else @submit.prevent="submit">
+      <div class="dialog-title">
+        <h2 id="dialogTitle">{{ manual ? '请手动复制琴谱' : '导入琴谱' }}</h2>
+        <button type="button" aria-label="关闭" @click="box?.close()">
+          <svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg>
+        </button>
+      </div>
+      <button v-if="!manual" ref="browse" type="button" class="browse" @click="showMarket(true)">
+        <svg viewBox="0 0 24 24"><path d="M4 11v9h16v-9M3 10l2-6h14l2 6a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0M9 20v-5h6v5"/></svg>
+        浏览琴谱市场
+        <svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
+      </button>
+      <textarea ref="editor" v-model="field" :readonly="manual" spellcheck="false"
         :aria-label="manual ? '复制琴谱' : '请粘贴琴谱'" :aria-invalid="!!error"
         placeholder="粘贴带有毫秒间隔的 Pad 琴谱…" @paste="paste" @input="reset" />
       <p role="status" :class="{ invalid: error }">{{ error || result || (manual ? '已选中全部内容，请复制后关闭。' : '粘贴后自动载入，也可以选择 TXT 文件。') }}</p>
@@ -23,7 +54,7 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { parseRecording, type Note } from './pad'
 
 const emit = defineEmits<{ load: [notes: Note[], marks: number[]] }>()
@@ -36,6 +67,46 @@ const error = ref('')
 const result = ref('')
 let request = 0
 
+// Only bundle the URLs. Each score is fetched on demand, including on GitHub Pages.
+const files = import.meta.glob<string>('./scores/*.txt', { eager: true, query: '?url', import: 'default' })
+const scores = Object.entries(files).map(([path, url]) => ({
+  name: path.slice('./scores/'.length, -4), url
+})).sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'))
+const market = ref(false)
+const browse = ref<HTMLButtonElement>()
+const query = ref('')
+const loading = ref('')
+const marketError = ref('')
+const matches = computed(() => scores.filter(s => s.name.toLowerCase().includes(query.value.trim().toLowerCase())))
+
+async function showMarket(visible: boolean) {
+  request++
+  market.value = visible
+  loading.value = query.value = marketError.value = ''
+  await nextTick()
+  if (visible) box.value?.querySelector<HTMLButtonElement>('.dialog-title button')?.focus()
+  else browse.value?.focus()
+}
+
+async function choose(url: string) {
+  const id = ++request
+  loading.value = url
+  marketError.value = ''
+  try {
+    const response = await fetch(url)
+    if (!response.ok) throw new Error()
+    const text = await response.text()
+    if (id !== request || !box.value?.open) return
+    const { notes, marks } = parseRecording(text)
+    emit('load', notes, marks)
+    box.value.close()
+  } catch {
+    if (id === request) marketError.value = '琴谱载入失败，请重新载入或下载 TXT。'
+  } finally {
+    if (id === request) loading.value = ''
+  }
+}
+
 function reset() {
   request++
   result.value = error.value = ''
@@ -43,12 +114,15 @@ function reset() {
 
 async function open(copyText = '') {
   reset()
+  market.value = false
   manual.value = !!copyText
   field.value = copyText
   await nextTick()
   box.value?.showModal()
-  editor.value?.focus()
-  if (manual.value) editor.value?.select()
+  if (manual.value) {
+    editor.value?.focus()
+    editor.value?.select()
+  } else if (window.matchMedia('(pointer: fine)').matches) editor.value?.focus()
 }
 
 function load(text: string) {

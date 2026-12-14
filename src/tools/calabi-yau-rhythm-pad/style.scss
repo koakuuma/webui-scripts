@@ -75,10 +75,29 @@ dialog {
   --blue:#87512b; --subtle:#725c4f; color:#3a251c; background:#fff8f0; border:none; border-radius:24px; padding:0; width:min(460px,92vw); max-height:90dvh;
   box-shadow:0 24px 95px #12192f40;
   &::backdrop { background:#13203542; backdrop-filter:blur(7px) }
-  form { padding:22px; display:grid; gap:14px }
+  form { padding:22px; display:grid; grid-template-columns:minmax(0,1fr); gap:14px }
   h2 { font-size:21px; margin:0; font-weight:630 }
   .dialog-title { justify-content:space-between }
-  .dialog-title button { background:#eef0f4; width:32px; height:32px; box-shadow:none }
+  .dialog-title button { background:#f0e6da; width:34px; height:34px; box-shadow:none }
+  .browse {
+    background:#f4e5d3; color:#75401c; border-radius:13px; gap:10px; padding:13px 14px;
+    font-size:15px; font-weight:600;
+    svg:last-child { margin-left:auto; width:16px }
+    &:hover { background:#eed9c2 }
+  }
+  .market {
+    input { background:#fff; border:1px solid #dbc9b8; border-radius:12px; padding:10px; min-width:0 }
+    ul { margin:0; padding:0; max-height:52dvh; overflow:auto }
+    li {
+      display:flex; align-items:center; gap:13px; padding:14px; background:#fff;
+      border:1px solid #ead9c9; border-radius:16px;
+      + li { margin-top:8px }
+      > svg { width:46px; flex:none; padding:11px; background:linear-gradient(140deg,#ac6b39,#663424); color:#ffe4ba; border-radius:12px }
+      strong { display:block; overflow-wrap:anywhere; margin-bottom:4px }
+      a { color:#81512e; font-size:13px; text-underline-offset:3px }
+      button { margin-left:auto; flex:none; color:white; font-weight:600; font-size:14px; background:var(--blue); padding:10px 16px; border-radius:22px }
+    }
+  }
   textarea {
     resize:vertical; outline-offset:0; font:inherit; font-size:16px; line-height:1.5; padding:12px; user-select:text;
     width:100%; min-width:0; height:clamp(95px,28dvh,220px); border-radius:14px; color:inherit;
@@ -157,11 +176,25 @@ dialog {
 .about { color:var(--subtle); font-size:12px; flex:none; min-height:32px; padding-inline:3px }
 .about:hover { color:#fff; text-decoration:underline }
 .credits {
+  width:min(540px,92vw);
   h2 { margin:0; font-size:19px }
+  h3 { margin:0 0 5px; font-size:16px }
+  p { line-height:1.6 }
   dl { margin:0; font-size:14px; line-height:1.65 }
-  dt { margin:16px 0 3px; font-weight:650 }
+  dt { margin:0 0 3px; font-weight:650 }
   dd { margin:0; color:#694b39 }
   a { color:#85421f; text-underline-offset:3px }
+  .prompt {
+    border-radius:14px; background:#30261f; color:#f9e9d6; font-size:13px;
+    > div { display:flex; align-items:center; justify-content:space-between; padding:8px 12px 8px 16px; border-bottom:1px solid #ffffff20 }
+    button { background:#ffe1bc; color:#482e1b; padding:8px 12px; border-radius:10px; gap:6px; font-weight:600 }
+    svg { width:16px }
+    a { color:#ffe1bc; font-family:monospace }
+    pre {
+      margin:0; padding:15px 16px; max-height:36dvh; overflow:auto; overscroll-behavior:contain;
+      white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.65; user-select:text; -webkit-user-select:text;
+    }
+  }
 }
 @media (max-width:420px) {
   header { gap:6px; flex-wrap:wrap }

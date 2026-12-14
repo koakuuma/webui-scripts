@@ -20,7 +20,7 @@ export function useInstrument() {
   const cursor = ref(0)
   let start = 0
   let frame = 0
-  let replayFrame: FrameRequestCallback | undefined
+  let toggleTransport: (() => void) | undefined
   let audio: AudioContext
   let output: GainNode
 
@@ -51,7 +51,7 @@ export function useInstrument() {
   }
 
   function unlock() {
-    if (!paused.value && audio.state !== 'running') void audio.resume().catch(() => { error.value = true })
+    if (audio.state !== 'running') void audio.resume().catch(() => { error.value = true })
   }
 
   function flash(id: number, pulseMs = 175) {
@@ -74,42 +74,31 @@ export function useInstrument() {
   }
 
   function sound(id: number) {
-    if (playing.value) return false
+    if (playing.value && !paused.value) return false
     unlock()
     if (!schedule(id, 0)) return false
     flash(id)
     return true
   }
 
-  // Freeze the audio clock as well as the samples already queued for playback.
-  // The scheduler and the remaining part of a sustained note resume together.
   function togglePause() {
-    if (!playing.value || !replayFrame) return
-    if (paused.value) {
-      paused.value = false
-      void audio.resume().catch(() => { error.value = true })
-      frame = requestAnimationFrame(replayFrame)
-    } else {
-      paused.value = true
-      cancelAnimationFrame(frame)
-      lit.clear()
-      void audio.suspend().catch(() => {
-        if (paused.value) togglePause()
-      })
-    }
+    toggleTransport?.()
+  }
+
+  function silence() {
+    timers.forEach(timer => clearTimeout(timer))
+    timers.clear()
+    lit.clear()
+    for (const source of sources) source.stop()
+    sources.clear()
   }
 
   function stop() {
     recent.value = []
     playing.value = false
     cancelAnimationFrame(frame)
-    replayFrame = undefined
-    timers.forEach(timer => clearTimeout(timer))
-    timers.clear()
-    lit.clear()
-    for (const source of sources) source.stop()
-    sources.clear()
-    if (paused.value) void audio.resume().catch(() => { error.value = true })
+    toggleTransport = undefined
+    silence()
     paused.value = false
   }
 
@@ -135,7 +124,7 @@ export function useInstrument() {
     let next = afterTime(notes, from - 1)
     const limit = through === undefined ? notes.length : afterTime(notes, through)
     const last = notes[notes.length - 1].at
-    const lights: Note[] = []
+    const queued: Note[] = []
     let lastFlash = -1
     // Evaluate cooldown on the recording's timeline, independent of screen refresh.
     const trigger = createTrigger((id, at) => schedule(id, start + at / 1000))
@@ -146,15 +135,15 @@ export function useInstrument() {
       // simultaneous notes do not change the intervals between samples.
       while (next < limit && notes[next].at <= elapsed + 120) {
         const note = notes[next]
-        if (trigger(note.id, note.at)) lights.push(note)
+        if (trigger(note.id, note.at)) queued.push(note)
         next++
       }
-      while (lights.length && lights[0].at <= elapsed) {
+      while (queued.length && queued[0].at <= elapsed) {
         // Keep simultaneous notes together, but don't let the previous beat mask the next one.
-        if (demo || lights[0].at !== lastFlash) lit.clear()
-        lastFlash = lights[0].at
+        if (demo || queued[0].at !== lastFlash) lit.clear()
+        lastFlash = queued[0].at
         if (demo) demo.onNote()
-        flash(lights.shift()!.id, demo?.pulseMs)
+        flash(queued.shift()!.id, demo?.pulseMs)
       }
       if (demo && elapsed >= demo.finishAt) {
         lit.clear()
@@ -162,16 +151,35 @@ export function useInstrument() {
         demo.onFinish()
         return
       }
-      if (!demo && (through !== undefined ? elapsed >= through : next === limit && !lights.length && !sources.size)) {
+      if (!demo && (through !== undefined ? elapsed >= through : next === limit && !queued.length && !sources.size)) {
         // A note exactly on the boundary was just played. Resume after it.
         cursor.value = through === undefined ? 0 : through + 1
         playing.value = false
-        replayFrame = undefined
+        toggleTransport = undefined
         return
       }
       frame = requestAnimationFrame(tick)
     }
-    replayFrame = demo ? undefined : tick
+    // Pause only the score. The audio context stays available for live pads.
+    let frozenAt = 0
+    toggleTransport = demo ? undefined : () => {
+      silence()
+      if (!paused.value) {
+        cancelAnimationFrame(frame)
+        frozenAt = audio.currentTime - start
+        while (queued.length && queued[0].at / 1000 <= frozenAt) queued.shift()
+        cursor.value = Math.min(last, Math.max(from, Math.round(frozenAt * 1000)))
+        paused.value = true
+        return
+      }
+      unlock()
+      paused.value = false
+      start = audio.currentTime + 0.025 - frozenAt
+      // The lookahead queue already passed the cooldown check. Restore only
+      // attacks that hadn't sounded at the pause, without triggering them twice.
+      for (const note of queued) schedule(note.id, start + note.at / 1000)
+      tick()
+    }
     tick()
   }
 
