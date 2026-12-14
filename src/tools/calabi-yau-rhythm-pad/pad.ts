@@ -1,7 +1,8 @@
-// Keep the physical layout and the original high-to-low sample numbering.
+// Source filenames in ascending pitch. Pad 8 and 9 share C4 but have separate cooldowns.
+const samples = ['1','2','3','4','5','6','7','8','1_up','2_up','3_up','4_up','5_up','6_up','7_up','1_up_up']
 const pitches = ['C3','D3','E3','F3','G3','A3','B3','C4','C4','D4','E4','F4','G4','A4','B4','C5']
 export const pads = [13,14,15,16, 9,10,11,12, 5,6,7,8, 1,2,3,4].map((id, index) => ({
-  id, sample: 17 - id, note: pitches[id - 1], key: '1234QWERASDFZXCV'[index],
+  id, sample: samples[id - 1], note: pitches[id - 1], key: '1234QWERASDFZXCV'[index],
   degree: id > 8 ? '高' + (id - 8) : '低' + id
 }))
 

@@ -24,8 +24,8 @@
   color:#664025;
   strong { font:700 max(8px,1.47cqw)/1.1 Arial,sans-serif; letter-spacing:.04em; white-space:nowrap }
   &.active {
-    background:#ffdda0; color:#503322; transform:translateY(.65cqw); transition:none;
-    box-shadow:0 0 0 .8cqw #422a1b,0 0 4cqw #ffc380b0,inset 0 0 1.3cqw #fff6df;
+    background:#fff9dd; color:#503322; transform:translateY(.65cqw); transition:none;
+    box-shadow:0 0 0 .65cqw #ffad42,0 0 4cqw #ffc380ec,inset 0 0 1.3cqw #fff6df;
   }
 }
 .learning .board button {
@@ -73,12 +73,17 @@
     }
     .record { --key:#a4c393 }
     .copy { --key:#95c3c2 }
-    .export { --key:#dbabae }
+    .learn { --key:#dbabae }
+    .stop,.retry { --key:#e7a998 }
+    button:not(.play,.replay) svg { display:none }
+    .play span,.replay span { display:none }
+    .replay svg { fill:none; stroke-width:2.1 }
+    .learn[aria-pressed=true] span { --key:#ffbb83 }
     :disabled span { opacity:.68 }
     .record[aria-pressed=true] span {
       background:#c2382a; color:white; box-shadow:0 0 0 .4cqw #533927,0 0 2cqw #ff775e;
     }
-    .play {
+    .play,.replay {
       width:84%; aspect-ratio:1; border-radius:50%; margin-top:1.9cqw; color:#ffe0af;
       background:radial-gradient(circle,#916c50 29%,#543625 31%,#b28c6b 34%,#664630 35%,#533725 64%,#765339 67%);
       box-shadow:0 .32cqw .35cqw #c89d75,0 -.55cqw .62cqw #513425;
@@ -106,3 +111,12 @@
   .board { aspect-ratio:1.46; gap:3.5cqw 4cqw; padding:5% 5% 6% 24% }
   .console .monitor span { width:73%; height:75%; font-size:clamp(10px,3cqw,14px) }
 }
+
+.console .mix { position:relative }
+.console output { position:absolute; top:100%; left:0; z-index:1; opacity:0; pointer-events:none;
+  width:100%; background:#241609e8; color:#ffe3b9; text-align:center; font:600 12px/1.6 system-ui }
+.console .mix:focus-within output,.console .mix:hover output { opacity:1 }
+.board button.active strong { animation:pop .12s ease-out }
+.studio:not(.learning) .board button.active { padding:0; justify-content:center; align-items:center }
+.studio:not(.learning) .board button.active strong { font-size:2.75cqw; letter-spacing:0 }
+@media (prefers-reduced-motion:reduce) { .board button.active strong { animation:none } }

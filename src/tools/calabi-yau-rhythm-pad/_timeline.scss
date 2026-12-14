@@ -3,13 +3,11 @@
   position:relative; width:100%; padding:7px 11px 8px; border-radius:17px; color:var(--subtle);
   background:linear-gradient(140deg,#211815a6,#1a1412a6); box-shadow:inset 0 0 0 1px #fff1,0 1px #fff1;
   font-variant-numeric:tabular-nums;
-  button { height:34px; border-radius:20px; font-size:13px }
+  .original { color:var(--blue) }
+  button { display:flex; align-items:center; justify-content:center; gap:5px; white-space:nowrap; height:34px; border-radius:20px; font-size:13px }
   button:disabled { opacity:.45 }
   .transport { display:flex; align-items:center; gap:6px; margin-bottom:5px }
-  .listen { width:34px; background:var(--blue); color:#39271d }
-  .listen svg { width:18px; fill:currentColor }
-  .rewind,.replace { width:30px }
-  .replace svg { width:21px }
+  .rewind { width:30px }
   time { color:#fff6e9; font-weight:550; font-size:15px }
   small { color:#b59b8a; font-size:12px; font-weight:400 }
   .undo { margin-left:auto; color:var(--blue); padding-inline:9px; background:#fff1 }
@@ -58,7 +56,7 @@
   .overview input { width:calc(100% + 10px); margin:0 -5px; accent-color:var(--accent); height:20px; touch-action:none }
   .overview input::-webkit-slider-runnable-track { height:4px; border-radius:4px; background:#ffffff24 }
   .overview input::-webkit-slider-thumb { margin-top:-5.5px }
-  .overview i { position:absolute; top:4px; height:13px; width:2px; pointer-events:none; background:#9aeed9; box-shadow:0 0 1px #263334 }
+  .overview i { position:absolute; top:7px; height:8px; width:1px; pointer-events:none; background:#9aeed9; box-shadow:0 0 1px #263334 }
   .versions,.switch,.markers div { display:flex; align-items:center; justify-content:space-between }
   .switch { background:#ffffff0c; padding:2px; border-radius:25px }
   .switch button { padding:0 13px; height:30px; font-size:12px }

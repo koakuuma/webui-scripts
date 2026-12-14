@@ -1,12 +1,6 @@
 <template>
   <section class="timeline" aria-label="录音时间轴">
     <div class="transport">
-      <button class="listen" :title="playLabel" :aria-label="playLabel" :disabled="!canPlay" @click="emit('play')">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path v-if="playing && !paused" d="M6 5h4v14H6zm8 0h4v14h-4z"/>
-          <path v-else d="M7 4l13 8-13 8z"/>
-        </svg>
-      </button>
       <button class="rewind" title="回到开头" aria-label="回到开头" @click="seek(0)">
         <svg viewBox="0 0 24 24"><path d="M5 5v14m14-14L8 12l11 7z"/></svg>
       </button>
@@ -20,9 +14,6 @@
         @pointerdown.prevent="pressMark" @click="!$event.detail && emit('mark')">
         <svg viewBox="0 0 24 24"><path d="M5 21V4c5-4 9 4 15 0v10c-6 4-10-4-15 0"/></svg>
         标记
-      </button>
-      <button class="replace" :disabled="playing" title="导入其他录音" aria-label="导入其他录音" @click="emit('replace')">
-        <svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg>
       </button>
     </div>
 
@@ -64,9 +55,9 @@
       <button class="delete" :aria-label="'删除选中标记 ' + (selected + 1)" @click="remove(active)">删除</button>
     </div>
     <div v-if="marks.length" class="versions">
-      <div class="switch" role="group" aria-label="选择试听、复制和导出的版本">
-        <button :aria-pressed="!teaching" title="连续播放，复制或导出无标记原版" @click="choose(false)">原版 · 连播</button>
-        <button :aria-pressed="teaching" title="逐节播放，复制或导出带标记教学版" @click="choose(true)">教学版 · {{ marks.length + 1 }} 节</button>
+      <div class="switch" role="group" aria-label="播放方式">
+        <button :aria-pressed="!teaching" title="按整首琴谱连续播放" @click="choose(false)">连续播放</button>
+        <button :aria-pressed="teaching" title="每节结束时暂停" @click="choose(true)">逐节播放 · {{ marks.length + 1 }} 节</button>
       </div>
       <button class="manage" :aria-expanded="expanded" @click="expanded = !expanded">
         {{ expanded ? '收起' : '分节点' }} {{ marks.length }}
@@ -75,6 +66,7 @@
     </div>
     <div v-else class="help">{{ total > notes[0].at ? '拖动定位 · 边听边标记每节结尾' : '录制更多音符后即可分节' }}</div>
     <div v-if="expanded && marks.length" class="markers">
+      <button class="original" @click="emit('copyOriginal')">复制无标记琴谱</button>
       <div v-for="(m,i) in marks" :key="m" :class="{ selected: i === selected }">
         <button @click="select(i)">第 {{ i+1 }} 节末　{{ stamp(m) }}</button>
         <button :aria-label="'删除第 ' + (i+1) + ' 个分节点'" @click="remove(m)">删除</button>
@@ -90,14 +82,14 @@ import { clock } from './useRecording'
 
 const props = defineProps<{
   notes: Note[], marks: number[], cursor: number, teaching: boolean,
-  playing: boolean, paused: boolean, canPlay: boolean, playLabel: string, canUndo: boolean
+  playing: boolean, canUndo: boolean
 }>()
 const emit = defineEmits<{
-  play: [], seek: [ms: number], mark: [], remove: [ms: number], replace: [], version: [teaching: boolean]
+  seek: [ms: number], mark: [], remove: [ms: number], copyOriginal: [], version: [teaching: boolean]
   adjust: [at: number, target: number], undo: []
 }>()
 const expanded = ref(false)
-const selected = ref(0)
+const selected = ref(-1)
 const active = computed(() => props.marks[selected.value])
 const bounds = computed(() => active.value === undefined ? null : markBounds(props.notes, props.marks, selected.value))
 const shownTime = computed(() => drag.value?.preview ?? active.value)
@@ -195,7 +187,7 @@ function undoShortcut(e: KeyboardEvent) {
   if (e.defaultPrevented || e.isComposing || e.altKey || e.shiftKey || !(e.ctrlKey || e.metaKey)) return
   if (e.key.toLowerCase() !== 'z' && e.code !== 'KeyZ') return
   if (e.target instanceof HTMLElement &&
-      (e.target.isContentEditable || e.target.matches('textarea, input:not([type="range"])'))) return
+      (e.target.isContentEditable || e.target.closest('dialog, textarea, input:not([type="range"])'))) return
   if (!movingFlag.value && !props.canUndo) return
   e.preventDefault()
   if (!e.repeat) undo()
@@ -210,7 +202,7 @@ function startDrag(e: PointerEvent) {
   const rect = strip.getBoundingClientRect()
   const element = e.target as HTMLElement
   const flag = element.closest<HTMLElement>('[data-flag]')
-  if (flag) selected.value = Number(flag.dataset.flag)
+  selected.value = flag ? Number(flag.dataset.flag) : -1
   const target = element.closest<HTMLElement>('[data-at]')
   const tap = target ? Number(target.dataset.at) : props.cursor + (e.clientX - rect.left - rect.width / 2) / scale
   drag.value = { pointer: e.pointerId, x: e.clientX, at: props.cursor, tap, moved: false,

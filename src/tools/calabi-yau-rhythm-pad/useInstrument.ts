@@ -9,6 +9,8 @@ export function useInstrument() {
   const loaded = ref(0)
   const error = ref(false)
   const lit = reactive(new Set<number>())
+  const recent = ref<{ id: number, serial: number }[]>([])
+  let serial = 0
   const timers = new Map<number, number>()
   const samples = new Map<number, Sample>()
   const pending = new Set<number>()
@@ -24,10 +26,10 @@ export function useInstrument() {
 
   async function load(pad: typeof pads[number]) {
     try {
-      const response = await fetch(`${import.meta.env.BASE_URL}audio/pad/${pad.sample}.mp3`)
+      const response = await fetch(`${import.meta.env.BASE_URL}audio/pad/${pad.sample}.wav`)
       if (!response.ok) throw new Error(response.statusText)
       const buffer = await audio.decodeAudioData(await response.arrayBuffer())
-      // Skip MP3 padding on the decoded waveform, retaining 2 ms before the attack.
+      // Skip initial silence on the decoded waveform, retaining 2 ms before the attack.
       const start = buffer.getChannelData(0).findIndex(sample => Math.abs(sample) >= 0.015)
       samples.set(pad.id, { buffer, offset: Math.max(0, start / buffer.sampleRate - 0.002) })
       loaded.value++
@@ -52,7 +54,8 @@ export function useInstrument() {
     if (!paused.value && audio.state !== 'running') void audio.resume().catch(() => { error.value = true })
   }
 
-  function flash(id: number, pulseMs = 94) {
+  function flash(id: number, pulseMs = 175) {
+    recent.value = [...recent.value.slice(-4), { id, serial: ++serial }]
     lit.add(id)
     clearTimeout(timers.get(id))
     timers.set(id, window.setTimeout(() => lit.delete(id), pulseMs))
@@ -97,6 +100,7 @@ export function useInstrument() {
   }
 
   function stop() {
+    recent.value = []
     playing.value = false
     cancelAnimationFrame(frame)
     replayFrame = undefined
@@ -111,6 +115,7 @@ export function useInstrument() {
 
   function seek(ms: number) {
     if (playing.value) stop()
+    recent.value = []
     cursor.value = Math.round(ms)
   }
 
@@ -131,6 +136,7 @@ export function useInstrument() {
     const limit = through === undefined ? notes.length : afterTime(notes, through)
     const last = notes[notes.length - 1].at
     const lights: Note[] = []
+    let lastFlash = -1
     // Evaluate cooldown on the recording's timeline, independent of screen refresh.
     const trigger = createTrigger((id, at) => schedule(id, start + at / 1000))
     function tick() {
@@ -144,10 +150,10 @@ export function useInstrument() {
         next++
       }
       while (lights.length && lights[0].at <= elapsed) {
-        if (demo) {
-          lit.clear()
-          demo.onNote()
-        }
+        // Keep simultaneous notes together, but don't let the previous beat mask the next one.
+        if (demo || lights[0].at !== lastFlash) lit.clear()
+        lastFlash = lights[0].at
+        if (demo) demo.onNote()
         flash(lights.shift()!.id, demo?.pulseMs)
       }
       if (demo && elapsed >= demo.finishAt) {
@@ -182,6 +188,6 @@ export function useInstrument() {
     stop()
     void audio.close()
   })
-  return { volume, loaded, error, retry, sound, lit, unlock, playing, paused, play, togglePause, stop,
+  return { volume, loaded, error, retry, sound, lit, recent, unlock, playing, paused, play, togglePause, stop,
     cursor, currentTime, seek }
 }

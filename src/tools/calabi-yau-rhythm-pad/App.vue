@@ -1,52 +1,63 @@
 <template>
   <main>
-    <section class="studio" :class="{ learning, editing: canShare && !learning && !importing }" aria-label="卡拉彼丘 Pad 琴">
+    <section class="studio" :class="{ learning, editing: canShare && !learning }" aria-label="卡拉彼丘 Pad 琴">
       <header>
         <a href="../" aria-label="返回工具箱" title="返回工具箱">
           <svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>
         </a>
         <h1>卡拉彼丘 <span>Pad 琴</span></h1>
+        <button class="about" aria-haspopup="dialog" @click="credits?.showModal()">关于</button>
         <div class="readout" role="status">
-          <button v-if="error" class="retry" @click="retry">加载失败，点此重试</button>
+          <span v-if="error" class="invalid">音色加载失败</span>
           <span v-else-if="loaded < 16">加载音色 {{ loaded }}/16</span>
           <span v-else-if="learning" class="step">
             {{ demo ? '示例 · ' : '' }}第 {{ section + 1 }} / {{ phrases.length }} 节
           </span>
-          <span v-else class="status" :class="{ recording, playing, invalid: message }">
-            {{ playing ? (paused ? '已暂停' : '播放中') : message || completed || status }}
-            <button v-if="playing" class="stop" aria-label="停止播放" @click="seek(0)">停止</button>
+          <span v-else class="status" :class="{ recording, playing: playing && !paused }">
+            {{ readout }}
           </span>
         </div>
-        <button class="learn" :aria-pressed="learning" :disabled="!learning && (busy || loaded < 16 || (importing && !field.trim()))"
-          @click="togglePractice">
-          <svg v-if="!learning" viewBox="0 0 24 24"><path d="M2 8.5 12 4l10 4.5L12 13zM6 11v5c3 3 9 3 12 0v-5M22 9v6"/></svg>
-          {{ learning ? '退出跟学' : '跟学模式' }}
-        </button>
       </header>
 
       <div class="instrument">
         <div class="console">
           <div class="mix">
             <i aria-hidden="true"></i><i aria-hidden="true"></i>
-            <input type="range" min="0" max="100" v-model.number="volume" aria-label="音量" title="音量">
+            <input id="volume" type="range" min="0" max="100" v-model.number="volume" aria-label="音量"
+              :title="'音量 ' + volume + '%'" aria-keyshortcuts="ArrowUp ArrowDown">
+            <output for="volume">{{ volume }}%</output>
           </div>
           <div class="monitor">
-            <button class="record" :aria-pressed="recording" :title="recordLabel" :aria-label="recordLabel"
-              :disabled="learning || playing || reading || (!recording && loaded < 16)"
-              @click="toggleRecord">
+            <button v-if="error" class="retry" @click="retry">重试加载</button>
+            <button v-else-if="!learning && (playing || cursor)" class="stop" aria-label="停止播放" @click="seek(0)">
+              <svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor"/></svg>
+              <span>停止</span>
+            </button>
+            <button v-else class="record" :aria-pressed="recording" :title="recordLabel" :aria-label="recordLabel"
+              :disabled="learning || playing || (!recording && loaded < 16)" @click="toggleRecord">
+              <svg viewBox="0 0 24 24"><rect v-if="recording" x="5" y="5" width="14" height="14" rx="3"/><circle v-else cx="12" cy="12" r="7"/></svg>
               <span>{{ recording ? '停止' : '录制' }}</span>
             </button>
-            <button class="copy" :title="teaching ? '复制教学版' : '复制原版'" :disabled="learning || importing || !canShare" @click="clearStatus(); copy()">
+            <button class="copy" :title="marks.length ? '复制带标记琴谱' : '复制琴谱'" :disabled="learning || !canShare" @click="copyScore()">
+              <svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M4.5 16A2.5 2.5 0 0 1 3 13.7V6a3 3 0 0 1 3-3h8a2.5 2.5 0 0 1 2 1.5"/></svg>
               <span>复制</span>
             </button>
-            <button class="export" :title="teaching ? '导出教学版 TXT' : '导出原版 TXT'" :disabled="learning || importing || !canShare" @click="download">
-              <span>导出</span>
+            <button class="learn" :aria-pressed="learning" :disabled="!learning && (recording || loaded < 16)" @click="togglePractice"
+              :aria-label="learning ? '退出跟学' : '跟学模式'">
+              <svg v-if="!learning" viewBox="0 0 24 24"><path d="M2 8.5 12 4l10 4.5L12 13zM6 11v5c3 3 9 3 12 0v-5M22 9v6"/></svg>
+              <svg v-else viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg>
+              <span>{{ learning ? '退出' : '跟学' }}</span>
             </button>
-            <button class="play" :aria-label="playLabel" :title="playLabel" :disabled="!canPlay" @click="togglePlay">
+            <button v-if="learning" class="replay" aria-label="重试此节" @click="replaySection">
+              <svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 3 8M3 5v6h6"/></svg><span>重试</span>
+            </button>
+            <button v-else class="play" :aria-label="playLabel" :title="playLabel" aria-keyshortcuts="Space"
+              :disabled="recording || loaded < 16" @click="canShare ? togglePlay() : openImport()">
               <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path v-if="playing && !learning && !paused" d="M6 5h4v14H6zm8 0h4v14h-4z"/>
+                <path v-if="playing && !paused" d="M6 5h4v14H6zm8 0h4v14h-4z"/>
                 <path v-else d="M7 4l13 8-13 8z"/>
               </svg>
+              <span>{{ playing && !paused ? '暂停' : '播放' }}</span>
             </button>
           </div>
         </div>
@@ -56,12 +67,25 @@
             :class="{ active: lit.has(pad.id) }" :aria-disabled="blocked"
             :aria-description="[pad.degree, pad.note, pad.key].join(' · ')"
             @click="!$event.detail && strike(pad.id)">
-            <strong>{{ !learning ? 'PAD ' : '' }}{{ pad.id }}</strong>
+            <strong :key="latest?.id === pad.id ? latest.serial : 0">{{ learning ? '' : 'PAD ' }}{{ pad.id }}</strong>
             <span v-if="learning">{{ pad.note }}</span>
           </button>
         </div>
       </div>
-
+      <div class="scorebar">
+        <button class="import" aria-haspopup="dialog" :disabled="recording || learning" @click="openImport">
+          <svg viewBox="0 0 24 24"><path d="M9 17V6l12-3v12M9 10l12-3"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="18" cy="16" rx="3" ry="2.5"/></svg>
+          粘贴琴谱
+          <svg class="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="recent" aria-label="最近按键，从左到右">
+          <span v-if="!recent.length" class="hint">{{ recording ? '按下琴键开始录制' : '支持粘贴或导入 TXT' }}</span>
+          <template v-else>
+            <span class="caption">最近按键</span>
+            <b v-for="hit in recent" :key="hit.serial">{{ hit.id }}</b>
+          </template>
+        </div>
+      </div>
       <footer v-if="learning" class="lesson">
         <div class="phase" role="status" :class="{ missed }">
           <strong v-if="phase === 'watch'">正在演示</strong>
@@ -76,51 +100,58 @@
             <i v-for="n in 8" :key="n" :class="{ on: position && beat === (group - 1) * 8 + n - 1 }"></i>
           </div>
         </div>
-        <button class="replay" @click="replaySection">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 3 8M3 5v6h6"/></svg>
-          重试此节
-        </button>
       </footer>
-      <footer v-else>
-        <TakeTimeline v-if="canShare && !importing" :notes="saved" :marks="marks" :cursor="cursor"
-          :teaching="teaching" :playing="playing" :paused="paused" :can-play="canPlay" :play-label="playLabel"
-          :can-undo="canUndo" @undo="clearStatus(); undoMark()"
-          @play="togglePlay" @seek="seek" @mark="setMark" @remove="removeSection" @adjust="moveSection"
-          @version="switchVersion" @replace="importing = true; clearStatus()" />
-        <form v-else class="playbar" aria-label="导入演奏" @submit.prevent="acceptText">
-          <input ref="picker" type="file" hidden accept=".txt,text/plain" @change="selectFile">
-          <button class="add" type="button" title="选择 TXT 文件" aria-label="选择 TXT 文件"
-            :disabled="busy" @click="picker?.click()">
-            <svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg>
-          </button>
-          <input type="search" aria-label="粘贴录制文本" :disabled="busy" v-model="field"
-            :placeholder="recording ? '停止录制后可标记分节' : '粘贴录制文本或导入 TXT'"
-            :aria-invalid="!!message" spellcheck="false" autocomplete="off"
-            @paste="paste" @input="clearStatus">
-          <button v-if="field.trim()" class="accept" :disabled="busy" type="submit">载入</button>
-          <button v-if="importing" class="cancel" type="button" :disabled="busy" @click="cancelImport">取消</button>
+      <TakeTimeline v-else-if="canShare" :key="revision" :notes="saved" :marks="marks" :cursor="cursor"
+        :teaching="teaching" :can-undo="canUndo" :playing="playing" @undo="undoMark"
+        @seek="seek" @mark="setMark" @remove="removeSection" @adjust="moveSection"
+        @version="switchVersion" @copy-original="copyScore(false)" />
+      <div v-if="!learning" class="shortcuts">
+        <span><kbd>空格</kbd>播放 / 暂停</span>
+        <span><kbd>←</kbd><kbd>→</kbd>跳转 5 秒</span>
+        <span><kbd>↑</kbd><kbd>↓</kbd>音量</span>
+      </div>
+      <dialog ref="credits" class="credits" aria-labelledby="about-title" @click.self="credits?.close()">
+        <form method="dialog">
+          <div class="dialog-title">
+            <h2 id="about-title">关于 · 素材来源</h2>
+            <button aria-label="关闭关于"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+          </div>
+          <dl>
+            <dt>琴键音频</dt>
+            <dd><a href="https://github.com/16-mier/strinova-piano-sheet" target="_blank" rel="noopener noreferrer">16-mier / strinova-piano-sheet ↗</a>
+              <br>取自 assets/notes · <a href="./audio/pad/LICENSE.txt" target="_blank" rel="noopener">MIT 许可</a></dd>
+          </dl>
         </form>
-      </footer>
+      </dialog>
+      <ScoreDialog ref="dialog" @load="replaceScore" />
     </section>
   </main>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { createTrigger, pads, parseRecording, sampleInterval } from './pad'
+import { createTrigger, pads, sampleInterval, type Note } from './pad'
+import ScoreDialog from './ScoreDialog.vue'
 import TakeTimeline from './TakeTimeline.vue'
 import { useInstrument } from './useInstrument'
 import { usePractice } from './usePractice'
 import { useRecording } from './useRecording'
 
-const { sound, lit, volume, loaded, error, retry, unlock, playing, paused, play, togglePause, stop,
+const { sound, lit, recent, volume, loaded, error, retry, unlock, playing, paused, play, togglePause, stop,
   cursor, currentTime, seek } = useInstrument()
-const { recording, saved, marks, teaching, selectedMarks, canShare, status,
-  record, toggle, copy, download, loadTake, mark, removeMark, moveMark, canUndo, undoMark } = useRecording()
+const { recording, saved, marks, teaching, canShare, status, notice,
+  record, toggle, copy, loadTake, mark, removeMark, moveMark, canUndo, undoMark } = useRecording()
 const { phrases, phrase, section, position, phase, beat, learning, missed, demo,
   begin, end, attempt, replay, pauseDemo } = usePractice(play, stop)
 const blocked = computed(() => playing.value || phase.value === 'paused')
+const latest = computed(() => recent.value[recent.value.length - 1])
 const completed = ref('')
+const readout = computed(() => {
+  if (recording.value) return status.value
+  if (notice.value || completed.value) return notice.value || completed.value
+  if (playing.value && !paused.value) return '播放中'
+  return paused.value || cursor.value ? '已暂停' : status.value
+})
 const trigger = createTrigger(id => {
   if (learning.value) lit.clear()
   return sound(id)
@@ -128,65 +159,46 @@ const trigger = createTrigger(id => {
 const board = ref<HTMLElement>()
 type Pointer = { x: number, y: number, timer: number, last?: number }
 const pointers = new Map<number, Pointer>()
-const picker = ref<HTMLInputElement>()
-const field = ref('')
-const importing = ref(false)
-const message = ref('')
-const reading = ref(false)
-const busy = computed(() => recording.value || playing.value || learning.value || reading.value)
+const credits = ref<HTMLDialogElement>()
+const dialog = ref<InstanceType<typeof ScoreDialog>>()
+const revision = ref(0)
 const recordLabel = computed(() => recording.value ? '停止录制' : '录制模式')
-const playLabel = computed(() => !playing.value || learning.value ? '开始播放' : paused.value ? '继续播放' : '暂停播放')
-const canPlay = computed(() => !learning.value && !recording.value && !reading.value && loaded.value === 16
-  && !!(field.value.trim() || (!importing.value && saved.value.length)))
-
-function clearStatus() {
-  message.value = ''
-  completed.value = ''
-}
+const playLabel = computed(() => !canShare.value ? '导入琴谱播放' : playing.value && !paused.value ? '暂停播放' : paused.value || cursor.value ? '继续播放' : '开始播放')
 
 function toggleRecord() {
-  clearStatus()
-  if (!recording.value) cancelImport()
+  completed.value = ''
   toggle()
-  if (!recording.value) seek(0)
+  if (!recording.value) {
+    revision.value++
+    seek(0)
+  }
 }
 
 function setMark() {
-  if (learning.value || !canShare.value || importing.value) return
-  clearStatus()
-  mark(currentTime())
+  if (!learning.value && canShare.value) mark(currentTime())
 }
 
 function removeSection(at: number) {
   if (playing.value) stop()
-  clearStatus()
   removeMark(at)
 }
 
 function moveSection(at: number, target: number) {
   if (playing.value) stop()
-  clearStatus()
   moveMark(at, target)
 }
 
 function switchVersion(value: boolean) {
   if (playing.value) stop()
   teaching.value = value
-  clearStatus()
 }
 
 function togglePractice() {
   resetPointers()
   if (learning.value) return end()
-  if (busy.value || loaded.value < 16) return
-  clearStatus()
-  try {
-    if ((field.value.trim() || importing.value) && !acceptText()) return
-    begin(saved.value, marks.value)
-  } catch (err) {
-    end()
-    message.value = err instanceof Error ? err.message : '无法读取录制内容'
-  }
+  if (recording.value || loaded.value < 16) return
+  completed.value = ''
+  begin(saved.value, marks.value)
 }
 
 function replaySection() {
@@ -194,59 +206,39 @@ function replaySection() {
   replay()
 }
 
-function cancelImport() {
-  clearStatus()
-  field.value = ''
-  importing.value = false
+function openImport() {
+  resetPointers()
+  if (playing.value && !paused.value) togglePause()
+  dialog.value?.open()
 }
 
-function acceptText() {
-  try {
-    const { notes, marks } = parseRecording(field.value)
-    loadTake(notes, marks)
-    seek(0)
-    cancelImport()
-    return true
-  } catch (err) {
-    message.value = err instanceof Error ? err.message : '无法读取录制内容'
-    return false
-  }
+async function copyScore(withMarks = true) {
+  completed.value = ''
+  const fallback = await copy(withMarks)
+  if (fallback) dialog.value?.open(fallback)
 }
 
-function paste(e: ClipboardEvent) {
-  const text = e.clipboardData?.getData('text/plain')
-  if (!text) return
-  e.preventDefault()
-  field.value = text
-  acceptText()
-}
-
-async function selectFile(e: Event) {
-  const input = e.target as HTMLInputElement
-  const file = input.files?.[0]
-  if (!file) return
-  input.value = ''
-  reading.value = true
-  clearStatus()
-  try {
-    field.value = await file.text()
-    acceptText()
-  } catch {
-    message.value = '无法读取文件'
-  } finally {
-    reading.value = false
-  }
+function replaceScore(notes: Note[], sections: number[]) {
+  seek(0)
+  completed.value = ''
+  loadTake(notes, sections)
+  revision.value++
 }
 
 function togglePlay() {
-  if (!canPlay.value) return
+  if (learning.value || !canShare.value || loaded.value < 16) return
   if (playing.value) return togglePause()
-  if (field.value.trim() && !acceptText()) return
-  clearStatus()
+  completed.value = ''
   resetPointers()
-  // Snapshot the next boundary. New marks must not interrupt the first listen.
-  const through = selectedMarks.value.find(ms => ms > cursor.value || (ms === 0 && cursor.value === 0))
+  const through = teaching.value ? marks.value.find(ms => ms > cursor.value || (ms === 0 && cursor.value === 0)) : undefined
   play(saved.value, undefined, through)
+}
+
+function jump(delta: number) {
+  const resume = playing.value && !paused.value
+  const last = saved.value[saved.value.length - 1].at
+  seek(Math.max(0, Math.min(last, cursor.value + delta)))
+  if (resume) togglePlay()
 }
 
 function strike(id: number) {
@@ -305,8 +297,28 @@ function resetPointers() {
 }
 
 function keydown(e: KeyboardEvent) {
-  if (e.ctrlKey || e.altKey || e.metaKey || e.repeat || e.isComposing) return
-  if (e.target instanceof HTMLInputElement && e.target.type !== 'range') return
+  if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return
+  if (e.target instanceof HTMLElement && (e.target.isContentEditable ||
+      e.target.closest('dialog, textarea, input:not([type="range"])'))) return
+
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault()
+    volume.value = Math.max(0, Math.min(100, volume.value + (e.key === 'ArrowUp' ? 5 : -5)))
+    return
+  }
+  if (canShare.value && !learning.value) {
+    if (e.code === 'Space' || e.key === ' ') {
+      e.preventDefault()
+      if (!e.repeat) togglePlay()
+      return
+    }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault()
+      jump(e.key === 'ArrowLeft' ? -5000 : 5000)
+      return
+    }
+  }
+  if (e.repeat) return
   if (e.key === 'Escape' && learning.value) return togglePractice()
   if (e.key === 'Escape' && playing.value) return seek(0)
   if (e.code === 'KeyM') return setMark()

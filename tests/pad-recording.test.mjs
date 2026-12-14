@@ -2,9 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createTrigger, duration, formatTake, pads, parseTake, sampleInterval } from '../src/tools/calabi-yau-rhythm-pad/pad.ts'
 
-test('the original samples stay in place and both C4 pads stay distinct', () => {
+test('the WAV names follow the physical layout and both C4 pads stay distinct', () => {
   assert.deepEqual(pads.map(p => p.id), [13,14,15,16, 9,10,11,12, 5,6,7,8, 1,2,3,4])
-  assert.deepEqual(pads.map(p => p.sample), [4,3,2,1, 8,7,6,5, 12,11,10,9, 16,15,14,13])
+  assert.deepEqual(pads.map(p => p.sample), ['5_up','6_up','7_up','1_up_up', '1_up','2_up','3_up','4_up', '5','6','7','8', '1','2','3','4'])
   assert.deepEqual(pads.filter(p => p.note === 'C4').map(p => p.degree), ['高1','低8'])
 })
 

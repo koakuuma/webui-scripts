@@ -12,7 +12,6 @@ export function useRecording() {
   const saved = shallowRef<Note[]>([])
   const marks = shallowRef<number[]>([])
   const teaching = ref(false)
-  const selectedMarks = computed(() => teaching.value ? marks.value : [])
   const history = shallowReactive<{ marks: number[], teaching: boolean }[]>([])
   const canUndo = computed(() => history.length > 0)
   const timer = ref('')
@@ -24,7 +23,6 @@ export function useRecording() {
   const canShare = computed(() => !recording.value && saved.value.length > 0)
   const status = computed(() => {
     if (recording.value) return timer.value ? '录制中 · ' + timer.value : '等待首音'
-    if (notice.value) return notice.value
     if (!saved.value.length) return '自由演奏'
     const ms = duration(saved.value)
     return saved.value.length + ' 音 · ' + clock(ms) + '.' + String(ms % 1000).padStart(3, '0')
@@ -40,18 +38,18 @@ export function useRecording() {
     history.length = 0
     saved.value = notes
     marks.value = sections
-    teaching.value = !!sections.length
+    teaching.value = false
     notice.value = ''
   }
 
   // Marker edits replace the array. Keep its previous reference once per
   // committed change, never for drag previews, taps or cursor movements.
-  function editMarks(next: number[], useTeaching: boolean) {
+  function editMarks(next: number[]) {
     if (next.length === marks.value.length && next.every((ms, i) => ms === marks.value[i])) return
     history.push({ marks: marks.value, teaching: teaching.value })
     if (history.length > 100) history.shift()
     marks.value = next
-    teaching.value = useTeaching
+    if (!next.length) teaching.value = false
     notice.value = ''
   }
 
@@ -64,12 +62,12 @@ export function useRecording() {
   }
 
   function mark(ms: number) {
-    editMarks(markSection(saved.value, marks.value, ms), true)
+    editMarks(markSection(saved.value, marks.value, ms))
   }
 
   function removeMark(ms: number) {
     const next = marks.value.filter(m => m !== ms)
-    editMarks(next, next.length > 0 && teaching.value)
+    editMarks(next)
   }
 
   function moveMark(at: number, target: number) {
@@ -77,7 +75,7 @@ export function useRecording() {
     if (index < 0 || !Number.isSafeInteger(target)) return
     const { min, max } = markBounds(saved.value, marks.value, index)
     if (target < min || target > max || target === at) return
-    editMarks(marks.value.map(m => m === at ? target : m), true)
+    editMarks(marks.value.map(m => m === at ? target : m))
   }
 
   function record(id: number, now: number) {
@@ -103,33 +101,22 @@ export function useRecording() {
     else notify('未录到音符')
   }
 
-  async function copy() {
+  async function copy(withMarks = true) {
     if (!canShare.value) return
-    const text = formatTake(saved.value, selectedMarks.value, 0)
+    const sections = withMarks ? marks.value : []
+    const text = formatTake(saved.value, sections, 0)
     try {
       await navigator.clipboard.writeText(text)
-      notify(teaching.value ? '已复制教学版' : '已复制原版')
+      notify(sections.length ? '已复制带标记琴谱' : '已复制琴谱')
     } catch {
-      notify('复制失败，请导出')
+      return text
     }
-  }
-
-  function download() {
-    if (!canShare.value) return
-    const file = new Blob([formatTake(saved.value, selectedMarks.value, 0)], { type: 'text/plain;charset=utf-8' })
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(file)
-    link.download = '卡拉彼丘-Pad-' + (teaching.value ? '教学版-' : '原版-') + Date.now() + '.txt'
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    window.setTimeout(() => URL.revokeObjectURL(link.href), 30000)
   }
 
   onUnmounted(() => {
     clearInterval(ticker)
     clearTimeout(timeout)
   })
-  return { recording, saved, marks, teaching, selectedMarks, canShare, status,
-    record, toggle, copy, download, loadTake, mark, removeMark, moveMark, canUndo, undoMark }
+  return { recording, saved, marks, teaching, canShare, status, notice,
+    record, toggle, copy, loadTake, mark, removeMark, moveMark, canUndo, undoMark }
 }
