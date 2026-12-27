@@ -31,10 +31,10 @@ body {
   display: flex;
   justify-content: center;
   align-items: center;
-  transition: transform 0.2s ease-in-out;
+  transition: scale var(--move) var(--spring);
 
   &:hover {
-    transform: scale(1.1);
+    scale:1.05;
   }
 
   &::before {
@@ -78,42 +78,20 @@ body {
   color: rgba(200, 200, 200, 0.7);
   font-size: 24px;
   text-align: center;
-  display: none;
+  opacity:0;
   pointer-events: none;
   user-select: none;
-  animation: fadeIn 0.5s ease-in-out;
+  transition:opacity var(--move) var(--ease);
 
   .countdown {
     font-size: 1.2em;
     font-weight: bold;
     display: inline-block;
-    animation: pulse 1s infinite alternate;
+
   }
 }
 
-.fullscreen-container.show-message .fullscreen-message {
-  display: block;
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes pulse {
-  from {
-    transform: scale(1);
-  }
-
-  to {
-    transform: scale(1.1);
-  }
-}
+.fullscreen-container.show-message .fullscreen-message { opacity:1 }
 
 .description {
   margin-top: 20px;

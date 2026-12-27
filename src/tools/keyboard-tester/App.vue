@@ -1,16 +1,17 @@
 <template>
   <main class="keyboard-tester">
     <div class="page-controls">
-      <button class="traffic-light is-red" type="button" aria-label="刷新页面" title="刷新页面" @click="reloadPage"></button>
-      <button class="traffic-light is-yellow" type="button" aria-label="刷新页面" title="刷新页面" @click="reloadPage"></button>
+      <button class="traffic-light is-red" type="button" aria-label="刷新页面" data-tip="刷新页面" @click="reloadPage"></button>
+      <button class="traffic-light is-yellow" type="button" aria-label="刷新页面" data-tip="刷新页面" @click="reloadPage"></button>
       <button
         class="traffic-light is-green"
         type="button"
         aria-label="打开 GitHub"
-        title="打开 GitHub"
+        data-tip="打开 GitHub"
         @click="openGithub"
       ></button>
       <ToolboxLink />
+      <ThemeButton />
     </div>
 
     <section ref="viewportRef" class="keyboard-viewport" tabindex="-1" @pointerdown="focusViewport">

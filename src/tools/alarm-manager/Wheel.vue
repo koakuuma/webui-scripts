@@ -92,6 +92,8 @@ onUnmounted(() => clearTimeout(settle))
 .wheel-item { scroll-snap-align:center; text-align:center; height:44px; line-height:44px; font-size:26px; color:#bbb; cursor:pointer }
 .has-unit .wheel-item { padding-right:18px }
 .wheel-item.active { color:white }
+html[data-theme=light] .wheel-item { color:#777 }
+html[data-theme=light] .wheel-item.active { color:#222 }
 span { position:absolute; top:50%; transform:translateY(-50%); left:calc(50% + 15px); pointer-events:none }
 @media(max-width:420px) { .wheel-item { font-size:21px } }
 </style>

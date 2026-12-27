@@ -1,4 +1,5 @@
 import { createApp } from 'vue'
+import { motion } from '../../motion/vue'
 import App from './App.vue'
 
-createApp(App).mount('#app')
+createApp(App).use(motion).mount('#app')

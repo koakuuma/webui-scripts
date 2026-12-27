@@ -1,6 +1,6 @@
 * { box-sizing:border-box; -webkit-tap-highlight-color:transparent }
 :root {
-  color-scheme:dark;
+  color-scheme:dark; scrollbar-gutter:stable;
   --accent-color:#ff9f0a;
   --surface:#1c1c1e;
   --muted:#a3a3a9;
@@ -17,9 +17,9 @@ button,a,input { color:inherit; font:inherit }
 button,a {
   display:inline-flex; justify-content:center; align-items:center; background:none; border:0;
   color:var(--accent-color); padding:0; min-height:42px; text-decoration:none; cursor:pointer; touch-action:manipulation;
-  transition:opacity .15s,background .2s,transform .15s;
+  transition:opacity var(--hover),background-color var(--hover),scale var(--move) var(--spring),color var(--hover);
 }
-button:active,a:active { transform:scale(.95); opacity:.75 }
+button:active,a:active { opacity:.75 }
 button:disabled { opacity:.4; cursor:default }
 svg:not(.clock-face) { width:23px; height:23px; stroke:currentColor; fill:none; stroke-width:1.85; stroke-linejoin:round; stroke-linecap:round }
 h1,h2,ul { margin:0; padding:0; list-style:none }
@@ -31,15 +31,16 @@ h2 { font-size:21px; font-weight:600 }
 .edit-header,.stopwatch-controls,.timer-controls,.lap-item,.preset-card { display:flex; align-items:center; justify-content:space-between }
 .toolbar { height:52px }
 .toolbar a,.toolbar button { font-size:15px; color:var(--muted) }
-.toolbar a { margin-left:-5px }
+.toolbar a { margin-left:-5px; margin-right:auto }
+.toolbar .theme-toggle { margin-right:10px }
 .toolbar svg { width:19px }
 .bottom-nav {
   position:absolute; top:calc(22px + var(--top)); left:50%; transform:translateX(-50%); z-index:2;
   padding:5px; gap:4px; border-radius:32px; border:1px solid #ffffff14; background:#242426e8;
-  backdrop-filter:blur(22px); box-shadow:0 6px 22px #0002,inset 0 1px #ffffff0a;
+  --pill:#424244; box-shadow:0 6px 22px #0002,inset 0 1px #ffffff0a;
 }
 .nav-item { color:#ddd; gap:7px; padding:0 20px; border-radius:24px; font-size:15px; white-space:nowrap }
-.nav-item.active { color:var(--accent-color); background:#424244 }
+.nav-item.active { color:var(--accent-color) }
 .top-bar { margin:clamp(26px,6vh,65px) 0 26px }
 .top-actions { gap:20px }
 .add,.primary { color:#17130d; background:var(--accent-color); border-radius:30px; font-weight:600 }
@@ -69,14 +70,18 @@ time { display:block; font-size:58px }
 .switch { width:51px; height:31px; position:relative; flex-shrink:0 }
 .switch input { position:absolute; opacity:0; inset:-5px 0; z-index:1; cursor:pointer; margin:0; width:100%; height:41px }
 .slider { display:block; height:100%; background:#39393d; border-radius:20px; transition:background .2s }
-.slider:after { display:block; content:''; position:absolute; top:2px; left:2px; width:27px; height:27px; border-radius:50%; background:white; box-shadow:0 2px 5px #0003; transition:transform .22s cubic-bezier(.2,.8,.3,1.15) }
+.slider:after { display:block; content:''; position:absolute; top:2px; left:2px; width:27px; height:27px; border-radius:50%; background:white; box-shadow:0 2px 5px #0003; transition:transform var(--move) var(--spring),scale var(--move) var(--spring); transform-origin:left }
 .switch input:checked + .slider { background:#30d158 }
-.switch input:checked + .slider:after { transform:translateX(20px) }
+.switch input:checked + .slider:after { transform:translateX(20px); transform-origin:right }
+.switch input:active + .slider:after { scale:1.22 .93; transition-duration:var(--press) }
+.switch input:checked:active + .slider:after { transform:translateX(16px) }
+.switch .slider:after { transform-origin:center }
+.switch input:active:not(:checked) + .slider:after { transform:translateX(3px) }
 .switch input:focus-visible + .slider { outline:2px solid var(--accent-color) }
 .selection-indicator,.radio-check { width:24px; min-height:24px; height:24px; border-radius:50%; border:1px solid #737375; flex-shrink:0 }
 .selection-indicator.selected,.radio-check.filled { background:var(--accent-color); border-color:var(--accent-color); color:black }
 .radio-check.filled { box-shadow:inset 0 0 0 4px var(--surface) }
-.centered-content,.stopwatch-content { padding-top:4vh; animation:appear .22s }
+.centered-content,.stopwatch-content { padding-top:4vh }
 .digital-time { font-size:clamp(52px,10vw,78px); margin:26px 0 8px }
 .timezone-label { color:var(--accent-color); margin-bottom:8px }
 .stopwatch-main,.stopwatch-laps,.timer-display,.timer-setup { width:min(100%,470px) }
@@ -98,7 +103,7 @@ time { display:block; font-size:58px }
 .preset-card { cursor:pointer; gap:14px }
 .preset-time { font-size:24px }
 .play-icon { width:42px; border:0; box-shadow:none; outline:none; margin-left:auto }
-.shade,.dialog-overlay,.context-menu-overlay { position:fixed; inset:0; z-index:4; background:#0009; display:grid; place-items:center; animation:appear .18s }
+.shade,.dialog-overlay,.context-menu-overlay { position:fixed; inset:0; z-index:4; background:#0009; display:grid; place-items:center }
 .edit-page,.sub-page {
   background:var(--surface); width:min(460px,100%); border-radius:24px;
   overflow:auto; overscroll-behavior:contain; scrollbar-width:none;
@@ -107,11 +112,11 @@ time { display:block; font-size:58px }
 .edit-page {
   position:fixed; z-index:5; left:50%; top:50%; transform:translate(-50%,-50%);
   height:min(650px,92dvh); box-shadow:0 26px 110px #0009,inset 0 1px #ffffff14;
-  animation:sheet-in .26s cubic-bezier(.2,.75,.3,1);
+
 }
 .edit-page:has(.edit-content) { overflow:hidden; padding-bottom:0 }
 .edit-content { overflow:auto; height:calc(100% - 62px); padding-bottom:calc(14px + var(--bottom)); scrollbar-width:none }
-.sub-page { position:fixed; inset:0; z-index:2; width:100%; animation:slide-in .22s }
+.sub-page { position:fixed; inset:0; z-index:2; width:100% }
 .edit-header { position:sticky; top:0; z-index:1; background:var(--surface); height:62px }
 .edit-title,.btn-save { font-weight:600 }
 .edit-header button { min-width:40px }
@@ -141,14 +146,13 @@ time { display:block; font-size:58px }
 .dialog-box > button,.context-menu-item { border-top:1px solid #49494a; width:100%; height:48px }
 .context-menu-overlay { background:#0004 }
 .context-menu { position:absolute; width:180px; border-radius:14px }
-@keyframes appear { from { opacity:0 } }
-@keyframes slide-in { from { translate:100% 0 } }
-@keyframes sheet-in { from { translate:0 60px; opacity:0 } }
 @media (max-width:780px) {
   body { background:#000 }
   .workspace { padding:calc(8px + var(--top)) 0 calc(110px + var(--bottom)); width:calc(100% - 36px) }
   .toolbar { height:44px }
-  .toolbar button { display:none }
+  .toolbar button:not(.theme-toggle) { display:none }
+  .toolbar { justify-content:flex-start; gap:10px }
+  .toolbar a { margin-right:0 }
   .setting-item,.list-item { touch-action:manipulation }
   .toolbar a { color:var(--accent-color) }
   .top-bar { margin:6px 0 18px }
@@ -173,3 +177,32 @@ time { display:block; font-size:58px }
   .centered-content,.stopwatch-content { padding-top:1vh }
 }
 @media (prefers-reduced-motion:reduce) { * { transition:none !important; animation:none !important } }
+
+.alarm-card { --glow:#ffad4214 }
+.alarm-list { overflow-anchor:none }
+.alarm-time,.alarm-meta { transition:color var(--hover) }
+.stopwatch-display { font-size:min(17vw,102px) }
+.context-menu-overlay { transition:opacity var(--hover) }
+.context-menu { transition:scale var(--move) var(--spring),opacity var(--hover); transform-origin:top left }
+.fade-enter-from .context-menu,.fade-leave-to .context-menu { scale:.88; opacity:0 }
+.dialog-overlay { transition:background-color var(--move) }
+.dialog-overlay[inert] { background-color:transparent }
+@starting-style { .dialog-overlay { background-color:transparent } }
+:root[data-theme=light] {
+  color-scheme:light; --surface:#f5f5f7; --muted:#655f59; --line:#dddde2; --accent-color:#ab5700;
+  body { color:#211f1d; background:#f5f5f7 }
+  .bottom-nav { background:#fff; --pill:#ffecd3 }
+  .nav-item:not(.active),.alarm-time.active,.alarm-time.active + div .alarm-meta,.permission-banner { color:#302b28 }
+  .add,.primary { color:#211809; background:#ff9f0a }
+  .local-clock,.settings-list,.list-container,.delete-section,.dialog-box,.context-menu,.dialog-input { background:white }
+  .local-clock { box-shadow:0 6px 24px #3421090c }
+  .slider { background:#d1d1d6 }
+  .list-item,.setting-item,.dialog-box > button,.context-menu-item { border-color:var(--line) }
+  .dialog-input { background:#eeeef1 }
+  .btn-reset { background:#e2e2e7; color:#39393d; outline-color:#ddd }
+  .control-btn { border-color:#f5f5f7 }
+  .btn-start,.play-icon { background:#d9f4dc; color:#147636; outline-color:#d9f4dc }
+  .btn-stop { color:#b42325; background:#ffe1df; outline-color:#ffe1df }
+  .danger,.btn-delete { color:#c52d20 }
+  [data-glow] { --glow:#ff9f0a16 }
+}

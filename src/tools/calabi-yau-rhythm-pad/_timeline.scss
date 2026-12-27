@@ -58,9 +58,9 @@
   .overview input::-webkit-slider-thumb { margin-top:-5.5px }
   .overview i { position:absolute; top:7px; height:8px; width:1px; pointer-events:none; background:#9aeed9; box-shadow:0 0 1px #263334 }
   .versions,.switch,.markers div { display:flex; align-items:center; justify-content:space-between }
-  .switch { background:#ffffff0c; padding:2px; border-radius:25px }
+  .switch { --pill:#886245; background:#ffffff0c; padding:2px; border-radius:25px }
   .switch button { padding:0 13px; height:30px; font-size:12px }
-  [aria-pressed=true] { background:#886245; color:white; box-shadow:0 1px 4px #0003 }
+  [aria-pressed=true] { color:white }
   .help { display:grid; place-items:center; height:34px; font-size:12px; color:#cdb29c }
   .manage { font-size:12px; padding-inline:6px; gap:3px; color:#a4e0ce }
   .manage svg { width:14px }

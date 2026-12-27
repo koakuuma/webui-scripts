@@ -1,6 +1,6 @@
 <template>
   <dialog ref="box" aria-labelledby="dialogTitle" @click.self="box?.close()" @close="request++">
-    <form v-if="market" class="market" @submit.prevent>
+    <form v-reveal v-if="market" class="market" @submit.prevent>
       <div class="dialog-title">
         <button type="button" aria-label="返回导入琴谱" @click="showMarket(false)">
           <svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>
@@ -14,19 +14,19 @@
       <p role="status" :class="{ invalid: marketError }">
         {{ marketError || (matches.length ? '载入后，按播放键或空格开始演奏。' : '没有找到匹配的琴谱') }}
       </p>
-      <ul>
-        <li v-for="score in matches" :key="score.url">
+      <ul v-reveal="query">
+        <li data-glow v-for="score in matches" :key="score.url">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17V6l12-3v12M9 10l12-3"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="18" cy="16" rx="3" ry="2.5"/></svg>
           <div><strong>{{ score.name }}</strong>
             <a :href="score.url" :download="score.name + '.txt'">下载 TXT</a>
           </div>
-          <button type="button" :aria-label="'载入 ' + score.name" :disabled="!!loading" @click="choose(score.url)">
+          <button type="button" :aria-label="'载入 ' + score.name" class="busy" :aria-busy="loading === score.url" :disabled="!!loading" @click="choose(score.url)">
             {{ loading === score.url ? '载入中…' : '载入' }}
           </button>
         </li>
       </ul>
     </form>
-    <form v-else @submit.prevent="submit">
+    <form v-reveal v-else @submit.prevent="submit">
       <div class="dialog-title">
         <h2 id="dialogTitle">{{ manual ? '请手动复制琴谱' : '导入琴谱' }}</h2>
         <button type="button" aria-label="关闭" @click="box?.close()">
@@ -54,6 +54,7 @@
 </template>
 
 <script setup lang="ts">
+import { openDialog } from '../../motion/vue'
 import { computed, nextTick, ref } from 'vue'
 import { parseRecording, type Note } from './pad'
 
@@ -118,7 +119,7 @@ async function open(copyText = '') {
   manual.value = !!copyText
   field.value = copyText
   await nextTick()
-  box.value?.showModal()
+  openDialog(box.value)
   if (manual.value) {
     editor.value?.focus()
     editor.value?.select()

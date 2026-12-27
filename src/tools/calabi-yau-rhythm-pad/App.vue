@@ -2,48 +2,49 @@
   <main>
     <section class="studio" :class="{ learning, editing: canShare && !learning }" aria-label="卡拉彼丘 Pad 琴">
       <header>
-        <a href="../" aria-label="返回工具箱" title="返回工具箱">
+        <a href="../" aria-label="返回工具箱" data-tip="返回工具箱">
           <svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>
         </a>
         <h1>卡拉彼丘 <span>Pad 琴</span></h1>
-        <button class="about" aria-haspopup="dialog" @click="showPrompt = true; credits?.showModal()">关于</button>
+        <ThemeButton />
+        <button class="about" aria-haspopup="dialog" @click="showPrompt = true; openDialog(credits)">关于</button>
         <div class="readout" role="status">
           <span v-if="error" class="invalid">音色加载失败</span>
-          <span v-else-if="loaded < 16">加载音色 {{ loaded }}/16</span>
+          <span v-else-if="loaded < 16">加载音色 <Metric :value="loaded"/>/16</span>
           <span v-else-if="learning" class="step">
-            {{ demo ? '示例 · ' : '' }}第 {{ section + 1 }} / {{ phrases.length }} 节
+            {{ demo ? '示例 · ' : '' }}第 <Metric :value="section + 1"/> / {{ phrases.length }} 节
           </span>
           <span v-else class="status" :class="{ recording, playing: playing && !paused }">
-            {{ readout }}
+            <Metric :value="readout"/>
           </span>
         </div>
       </header>
 
-      <div class="instrument">
+      <div v-reveal="learning ? 1 : 0" class="instrument">
         <div class="console">
           <div class="mix">
             <i aria-hidden="true"></i><i aria-hidden="true"></i>
             <input id="volume" type="range" min="0" max="100" v-model.number="volume" aria-label="音量"
-              :title="'音量 ' + volume + '%'" aria-keyshortcuts="ArrowUp ArrowDown">
-            <output for="volume">{{ volume }}%</output>
+              :data-tip="'音量 ' + volume + '%'" aria-keyshortcuts="ArrowUp ArrowDown">
+            <output for="volume"><Metric :value="volume"/>%</output>
           </div>
           <div class="monitor">
             <button v-if="error" class="retry" @click="retry">重试加载</button>
-            <button v-else-if="!learning && (playing || cursor)" class="stop" aria-label="停止播放" title="停止播放" @click="seek(0)">
+            <button v-else-if="!learning && (playing || cursor)" class="stop" aria-label="停止播放" data-tip="停止播放" @click="seek(0)">
               <span><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor"/></svg></span>
             </button>
-            <button v-else class="record" :aria-pressed="recording" :title="recordLabel" :aria-label="recordLabel"
+            <button v-else class="record" :aria-pressed="recording" :data-tip="recordLabel" :aria-label="recordLabel"
               :disabled="learning || playing || (!recording && loaded < 16)" @click="toggleRecord">
               <span><svg aria-hidden="true" viewBox="0 0 24 24">
                 <rect v-if="recording" x="5" y="5" width="14" height="14" rx="3" fill="currentColor"/>
                 <g v-else><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5" fill="currentColor"/></g>
               </svg></span>
             </button>
-            <button class="copy" :title="copyLabel" :aria-label="copyLabel" :disabled="learning || !canShare" @click="copyScore()">
+            <button class="copy" :data-tip="copyLabel" :aria-label="copyLabel" :disabled="learning || !canShare" @click="copyScore()">
               <span><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M4.5 16A2.5 2.5 0 0 1 3 13.7V6a3 3 0 0 1 3-3h8a2.5 2.5 0 0 1 2 1.5"/></svg></span>
             </button>
             <button class="learn" :aria-pressed="learning" :disabled="!learning && (recording || loaded < 16)" @click="togglePractice"
-              :aria-label="learnLabel" :title="learnLabel">
+              :aria-label="learnLabel" :data-tip="learnLabel">
               <span><svg aria-hidden="true" viewBox="0 0 24 24">
                 <path v-if="learning" d="m6 6 12 12M6 18 18 6"/>
                 <path v-else d="M2 8.5 12 4l10 4.5L12 13zM6 11v5c3 3 9 3 12 0v-5M22 9v6"/>
@@ -52,7 +53,7 @@
             <button v-if="learning" class="replay" aria-label="重试此节" @click="replaySection">
               <svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 3 8M3 5v6h6"/></svg><span>重试</span>
             </button>
-            <button v-else class="play" :aria-label="playLabel" :title="playLabel" aria-keyshortcuts="Space"
+            <button v-else class="play" :aria-label="playLabel" :data-tip="playLabel" aria-keyshortcuts="Space"
               :disabled="recording || loaded < 16" @click="canShare ? togglePlay() : openImport()">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path v-if="playing && !paused" d="M6 5h4v14H6zm8 0h4v14h-4z"/>
@@ -73,7 +74,7 @@
           </button>
         </div>
       </div>
-      <div class="scorebar">
+      <div data-glow class="scorebar">
         <button class="import" aria-haspopup="dialog" :disabled="recording || learning" @click="openImport">
           <svg viewBox="0 0 24 24"><path d="M9 17V6l12-3v12M9 10l12-3"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="18" cy="16" rx="3" ry="2.5"/></svg>
           导入琴谱
@@ -94,7 +95,7 @@
           <strong v-else-if="phase === 'paused'">演示已暂停</strong>
           <strong v-else>{{ missed ? '按错了，从头弹' : '轮到你了' }}</strong>
           <span v-if="phase === 'rest'">准备下一节</span>
-          <span v-else>{{ position }} / {{ phrase.length }} 音</span>
+          <span v-else><Metric :value="position"/> / {{ phrase.length }} 音</span>
         </div>
         <div class="meter" aria-label="每分钟 80 拍，四组八拍">
           <div v-for="group in 4" :key="group">
@@ -102,7 +103,7 @@
           </div>
         </div>
       </footer>
-      <TakeTimeline v-else-if="canShare" :key="revision" :notes="saved" :marks="marks" :cursor="cursor"
+      <TakeTimeline v-reveal v-else-if="canShare" :key="revision" :notes="saved" :marks="marks" :cursor="cursor"
         :teaching="teaching" :can-undo="canUndo" :playing="playing" @undo="undoMark"
         @seek="seek" @mark="setMark" @remove="removeSection" @adjust="moveSection"
         @version="switchVersion" @copy-original="copyScore(false)" />
@@ -131,6 +132,8 @@
 </template>
 
 <script setup lang="ts">
+import { openDialog } from '../../motion/vue'
+import Metric from '../../motion/Metric.vue'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { createTrigger, pads, sampleInterval, type Note } from './pad'
 import ScoreDialog from './ScoreDialog.vue'

@@ -1,16 +1,16 @@
 <template>
   <section class="timeline" aria-label="录音时间轴">
     <div class="transport">
-      <button class="rewind" title="回到开头" aria-label="回到开头" @click="seek(0)">
+      <button class="rewind" data-tip="回到开头" aria-label="回到开头" @click="seek(0)">
         <svg viewBox="0 0 24 24"><path d="M5 5v14m14-14L8 12l11 7z"/></svg>
       </button>
-      <time>{{ stamp(cursor) }} <small>/ {{ stamp(total) }}</small></time>
+      <time><Metric :value="stamp(cursor)" precise/> <small>/ {{ stamp(total) }}</small></time>
       <button class="undo" :disabled="!canUndo && !movingFlag" @click="undo"
-        aria-label="撤销标记操作" aria-keyshortcuts="Control+Z Meta+Z" title="撤销标记操作 (Ctrl+Z / ⌘Z)">
+        aria-label="撤销标记操作" aria-keyshortcuts="Control+Z Meta+Z" data-tip="撤销标记操作 (Ctrl+Z / ⌘Z)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 10l6 6M3 10h12a5 5 0 0 1 0 10h-3"/></svg>
         <span>撤销</span>
       </button>
-      <button class="mark" :disabled="!canMark" title="在中线处结束本节 (M)"
+      <button class="mark" :disabled="!canMark" data-tip="在中线处结束本节 (M)"
         @pointerdown.prevent="pressMark" @click="!$event.detail && emit('mark')">
         <svg viewBox="0 0 24 24"><path d="M5 21V4c5-4 9 4 15 0v10c-6 4-10-4-15 0"/></svg>
         标记
@@ -32,7 +32,7 @@
         <button v-for="{ at, index } in flags" :key="'flag'+at" class="flag" tabindex="-1"
           :style="place(index === selected ? shownTime : at)" :data-flag="index"
           :class="{ selected: index === selected }" :aria-label="'编辑第 ' + (index + 1) + ' 个分节点'"
-          title="拖动调整分节点，点击定位" @click="!$event.detail && select(index)">
+          data-tip="拖动调整分节点，点击定位" @click="!$event.detail && select(index)">
           <span>{{ index + 1 }}</span>
         </button>
       </div>
@@ -45,37 +45,41 @@
     </div>
     <div v-if="bounds" class="mark-editor" role="group" aria-label="调整分节点"
       @keydown.left.prevent="nudge(-1)" @keydown.right.prevent="nudge(1)" @keydown.delete.prevent="remove(active)">
-      <button class="locate" title="定位到选中标记，方向键微调 1 毫秒" @click="select(selected)">
-        <b>{{ selected + 1 }}</b>{{ stamp(shownTime) }}
+      <button class="locate" data-tip="定位到选中标记，方向键微调 1 毫秒" @click="select(selected)">
+        <b>{{ selected + 1 }}</b><Metric :value="stamp(shownTime)" precise/>
       </button>
       <button class="earlier" aria-label="提前 10 毫秒" :disabled="active <= bounds.min" @click="nudge(-10)">−10 ms</button>
       <button class="later" aria-label="推迟 10 毫秒" :disabled="active >= bounds.max" @click="nudge(10)">+10 ms</button>
       <button class="align" :disabled="cursor < bounds.min || cursor > bounds.max || cursor === active"
-        title="将选中标记移至中线" @click="adjust(cursor)">移至中线</button>
+        data-tip="将选中标记移至中线" @click="adjust(cursor)">移至中线</button>
       <button class="delete" :aria-label="'删除选中标记 ' + (selected + 1)" @click="remove(active)">删除</button>
     </div>
     <div v-if="marks.length" class="versions">
-      <div class="switch" role="group" aria-label="播放方式">
-        <button :aria-pressed="!teaching" title="按整首琴谱连续播放" @click="choose(false)">连续播放</button>
-        <button :aria-pressed="teaching" title="每节结束时暂停" @click="choose(true)">逐节播放 · {{ marks.length + 1 }} 节</button>
+      <div class="switch segments" v-segments="teaching" role="group" aria-label="播放方式">
+        <button :aria-pressed="!teaching" data-tip="按整首琴谱连续播放" @click="choose(false)">连续播放</button>
+        <button :aria-pressed="teaching" data-tip="每节结束时暂停" @click="choose(true)">逐节播放 · <Metric :value="marks.length + 1"/> 节</button>
       </div>
-      <button class="manage" :aria-expanded="expanded" @click="expanded = !expanded">
-        {{ expanded ? '收起' : '分节点' }} {{ marks.length }}
+      <button class="manage" aria-controls="marker-list" :aria-expanded="expanded" @click="expanded = !expanded">
+        {{ expanded ? '收起' : '分节点' }} <Metric :value="marks.length"/>
         <svg viewBox="0 0 24 24"><path :d="expanded ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6'"/></svg>
       </button>
     </div>
     <div v-else class="help">{{ total > notes[0].at ? '拖动定位 · 边听边标记每节结尾' : '录制更多音符后即可分节' }}</div>
-    <div v-if="expanded && marks.length" class="markers">
+    <AutoHeight :open="expanded && !!marks.length" id="marker-list">
+    <div class="markers">
       <button class="original" @click="emit('copyOriginal')">复制无标记琴谱</button>
       <div v-for="(m,i) in marks" :key="m" :class="{ selected: i === selected }">
         <button @click="select(i)">第 {{ i+1 }} 节末　{{ stamp(m) }}</button>
         <button :aria-label="'删除第 ' + (i+1) + ' 个分节点'" @click="remove(m)">删除</button>
       </div>
     </div>
+    </AutoHeight>
   </section>
 </template>
 
 <script setup lang="ts">
+import AutoHeight from '../../motion/AutoHeight.vue'
+import Metric from '../../motion/Metric.vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { afterTime, markBounds, type Note } from './pad'
 import { clock } from './useRecording'

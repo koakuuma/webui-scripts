@@ -203,7 +203,7 @@ body {
     inset 0 1px 0 rgba(255, 255, 255, 0.03),
     0 8px 14px var(--idle-shadow);
   overflow: hidden;
-  transition: none;
+  transition:transform var(--move) var(--spring),scale var(--move) var(--spring);
 }
 
 .grid-key {
@@ -281,6 +281,8 @@ body {
 
 .is-pressed {
   transform: translateY(1px);
+  scale:.96;
+  transition-duration:var(--press);
   border-color: #ffffff;
   background: #ffffff;
   box-shadow:
@@ -354,4 +356,12 @@ body {
 
 @media (max-height: 520px) {
   .keyboard-tester { padding-top: 60px }
+}
+
+:root[data-theme=light] {
+  color-scheme:light;
+  --page-bg:#e5e6eb;
+  --page-bg-soft:#f8f8fa;
+  .page-controls { color:#292a2e }
+  .toolbox-link { color:inherit; background:#0001 }
 }

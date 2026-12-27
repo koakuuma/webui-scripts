@@ -1,3 +1,4 @@
+import { build } from 'vite'
 import fs from 'node:fs'
 
 const src = new URL('../src/', import.meta.url)
@@ -24,7 +25,7 @@ const gallery = {
 const cards = [...new Set([...Object.keys(gallery), ...tools])].filter(id => tools.includes(id))
   .map(id => {
     const [name, detail, keywords, art] = gallery[id] ?? [id, '', '', '']
-    return `<a class="tool ${id}" href="./${id}/" data-terms="${id} ${keywords}">
+    return `<a data-glow class="tool ${id}" href="./${id}/" data-terms="${id} ${keywords}">
       <div class="art" aria-hidden="true">${art}</div>
       <div class="caption"><h2>${name}</h2><p>${detail}</p>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
@@ -33,5 +34,13 @@ const cards = [...new Set([...Object.keys(gallery), ...tools])].filter(id => too
   }).join('\n')
 fs.mkdirSync(docs, { recursive: true })
 const template = fs.readFileSync(new URL('index.html', src), 'utf8')
-fs.writeFileSync(new URL('index.html', docs), template.replace('<!-- tools -->', cards))
-fs.copyFileSync(new URL('index.css', src), new URL('index.css', docs))
+fs.writeFileSync(new URL('index.html', docs), template.replace('<!-- tools -->', cards)
+  .replace('<!-- theme -->', fs.readFileSync(new URL('motion/ThemeButton.vue', src),'utf8').split('<template>')[1].split('</template>')[0]))
+await build({
+  configFile: false,
+  build: {
+    outDir: 'docs', emptyOutDir: false,
+    lib: { entry:'src/home.ts', formats:['es'], fileName:() => 'home.js' },
+    rollupOptions: { output: { assetFileNames:'index.css' } }
+  }
+})

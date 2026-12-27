@@ -1,14 +1,26 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html data-theme="light" lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>WebUI 工具箱</title>
+  <script>try{if(localStorage.getItem('webui-theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}</script>
   <link rel="stylesheet" href="./index.css">
 </head>
 <body>
+  <div class="ambient" aria-hidden="true">
+    <svg viewBox="0 0 340 680">
+      <path id="ribbon" pathLength="100" d="M-70 8C20 115 350 106 263 288S-62 475 95 697"/>
+      <use href="#ribbon" class="trail"/><use href="#ribbon" class="tip"/>
+    </svg>
+    <svg viewBox="0 0 340 680">
+      <path id="wave" pathLength="100" d="M-66 -50C264 128 22 265 120 402S344 520 293 738"/>
+      <use href="#wave" class="trail"/><use href="#wave" class="tip"/>
+    </svg>
+  </div>
   <header><nav>
     <span class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-5 9 5-9 5zM3 12l9 5 9-5M3 16l9 5 9-5"/></svg>WebUI</span>
+    <!-- theme -->
     <a href="https://github.com/koakuuma/webui-scripts" target="_blank" rel="noopener">GitHub
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg>
     </a>
@@ -23,6 +35,7 @@
     <section aria-label="全部工具"><!-- tools --></section>
     <p id="empty" role="status" hidden>没有找到匹配的工具</p>
   </main>
+  <script type="module" src="./home.js"></script>
   <script>
     const input = document.querySelector('input')
     const links = [...document.querySelectorAll('.tool')]

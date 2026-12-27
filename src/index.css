@@ -98,3 +98,33 @@ p { font-size: 14px; color: #696970; line-height: 1.6; margin-top: 5px }
   h2 { font-size:20px }
 }
 @media (prefers-reduced-motion:reduce) { * { transition:none !important } }
+
+html { scrollbar-gutter:stable; background:#f5f5f7 }
+body { min-height:100dvh; isolation:isolate }
+nav .brand { margin-right:auto }
+nav .theme-toggle { margin-right:17px }
+.tool { --glow:#7dbaff29 }
+.tool:active { transition-duration:var(--press) }
+.tool .art { color:#1d1d1f }
+[data-theme=dark] { color-scheme:dark; background:#101114 }
+[data-theme=dark] body { background:#101114; color:#f5f5f7 }
+[data-theme=dark] header { background:#1c1d21; border-color:#fff1 }
+[data-theme=dark] .tool { background:#212227; box-shadow:0 2px 14px #0002 }
+[data-theme=dark] label,[data-theme=dark] .tool:not(:hover) .caption svg { background:#2c2d33; color:#ddd }
+[data-theme=dark] p { color:#bdbec5 }
+[data-theme=dark] input::placeholder { color:#a4a5ac }
+.ambient { position:fixed; inset:0; overflow:hidden; z-index:-1; pointer-events:none; color:#3387e5 }
+.ambient svg { position:absolute; width:clamp(240px,30vw,540px); top:4%; left:-12%; stroke-width:1.2 }
+.ambient svg + svg { left:auto; right:-12%; top:auto; bottom:0; rotate:180deg }
+.ambient path { stroke-opacity:.09 }
+.ambient use { opacity:0; stroke-width:2; transition:opacity var(--hover) }
+.ambient .trail { stroke-dasharray:9 111 }
+.ambient .tip { stroke-dasharray:2 118 }
+.ambient .awake { animation:drift var(--idle) ease-in-out }
+.ambient .awake use { animation:travel var(--idle) ease-in-out; animation-direction:var(--direction) }
+.ambient .awake:not(.near) .trail { opacity:.14 }
+.ambient .awake:not(.near) .tip { opacity:.34 }
+.ambient .awake.flick { --idle:1.8s }
+@keyframes drift { 50% { translate:12px -9px } }
+@keyframes travel { from { stroke-dashoffset:12 } to { stroke-dashoffset:-105 } }
+@media(max-width:680px) { .ambient svg { width:52vw; left:-18% } }

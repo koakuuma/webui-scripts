@@ -1,7 +1,7 @@
 <template>
   <div class="app-container">
     <ToolboxLink v-if="!isFullscreen" class="back-link" />
-    <div class="play-button" @click="handlePlayClick"></div>
+    <button class="play-button" type="button" aria-label="进入全屏黑幕" @click="handlePlayClick"></button>
 
     <div class="description">
       <p>播放按钮</p>
@@ -23,7 +23,7 @@
         点击鼠标退出全屏
         <br />
         <br />
-        鼠标静止 <span class="countdown">{{ countdownValue }}</span> 秒后提示文本将消失
+        鼠标静止 <span class="countdown"><Metric :value="countdownValue"/></span> 秒后提示文本将消失
       </div>
     </div>
   </div>
@@ -31,6 +31,7 @@
 
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
+import Metric from '../../motion/Metric.vue'
 import ToolboxLink from '../../components/ToolboxLink.vue'
 
 type BrowserKeyboardApi = {
@@ -40,12 +41,10 @@ type BrowserKeyboardApi = {
 
 const fullscreenDiv = ref<HTMLElement | null>(null)
 const isFullscreen = ref(false)
-const canEnterFullscreen = ref(true)
 const showCursor = ref(false)
 const showMessage = ref(false)
 const countdownValue = ref(5)
 
-const fullscreenCooldown = 500
 const cursorHideDelay = 5000
 const messageDisplayTime = 5000
 const blockedKeyboardEvents = ['keydown', 'keypress', 'keyup', 'beforeinput'] as const
@@ -103,11 +102,7 @@ const unlockKeyboardIfSupported = () => {
   getKeyboardApi()?.unlock?.()
 }
 
-const handlePlayClick = () => {
-  if (canEnterFullscreen.value) {
-    void enterFullscreen()
-  }
-}
+const handlePlayClick = () => { if (!isFullscreen.value) void enterFullscreen() }
 
 const enterFullscreen = async () => {
   if (!fullscreenDiv.value) return
@@ -157,7 +152,6 @@ const exitFullscreen = () => {
 
 const resetState = () => {
   isFullscreen.value = false
-  canEnterFullscreen.value = false
   showCursor.value = false
   showMessage.value = false
 
@@ -170,9 +164,6 @@ const resetState = () => {
 
   countdownValue.value = messageDisplayTime / 1000
 
-  window.setTimeout(() => {
-    canEnterFullscreen.value = true
-  }, fullscreenCooldown)
 }
 
 const handleFullscreenClick = () => {

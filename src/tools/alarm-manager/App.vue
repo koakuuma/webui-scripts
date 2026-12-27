@@ -3,16 +3,17 @@
     <div class="workspace" :inert="isModalActive || isTimezoneModalActive">
       <header class="toolbar">
         <a href="../" aria-label="返回工具箱"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>工具箱</a>
+        <ThemeButton />
         <button @click="openProjectRepo" aria-label="打开 GitHub">GitHub ↗</button>
       </header>
-      <nav class="bottom-nav">
+      <nav class="bottom-nav segments" v-segments="currentTab">
         <button v-for="tab in tabs" :key="tab.id" class="nav-item" :class="{ active: currentTab === tab.id }"
           :aria-pressed="currentTab === tab.id" @click="currentTab = tab.id">
           <svg viewBox="0 0 24 24"><path :d="tab.path"/></svg>{{ tab.title }}
         </button>
       </nav>
       <div class="top-bar">
-        <h1>{{ currentTabName }}</h1>
+        <h1><Metric v-if="isSelectionMode" :value="currentTabName || ''" /><template v-else>{{ currentTabName }}</template></h1>
         <div class="top-actions">
           <template v-if="currentTab === 'alarm' && isSelectionMode">
             <button class="danger" :disabled="!selectedAlarmIds.length" @click="promptBatchDelete">删除</button>
@@ -28,14 +29,14 @@
         </div>
       </div>
 
-      <div v-if="currentTab === 'alarm'" class="alarm-view">
+      <div v-if="currentTab === 'alarm'" v-reveal class="alarm-view">
         <aside>
-          <div class="local-clock">
+          <div data-glow class="local-clock">
             <ClockFace v-bind="localHands"/>
             <div>
               <div class="today">{{ localDate }}</div>
-              <time>{{ localTime }}</time>
-              <div class="countdown-tip">{{ nextAlarmTip ? nextAlarmTip + '后响铃' : '没有已开启的闹钟' }}</div>
+              <time><Metric :value="localTime"/></time>
+              <div class="countdown-tip"><Metric v-if="nextAlarmTip" :value="nextAlarmTip + '后响铃'"/><template v-else>没有已开启的闹钟</template></div>
             </div>
           </div>
           <div v-if="showPermissionBanner" class="permission-banner">
@@ -52,7 +53,7 @@
         </div>
 
         <ul v-else class="alarm-list">
-          <li v-for="alarm in sortedAlarms" :key="alarm.id" class="alarm-card"
+          <li v-for="alarm in sortedAlarms" :key="alarm.id" data-glow class="alarm-card"
             :class="{ 'selection-mode': isSelectionMode, selected: isAlarmSelected(alarm.id) }"
             @click="handleAlarmCardClick(alarm)"
             @pointerdown.left="startAlarmLongPress($event, alarm)"
@@ -67,7 +68,7 @@
               </div>
             </div>
             <label v-if="!isSelectionMode" class="switch" @pointerdown.stop @click.stop>
-              <input type="checkbox" :aria-label="alarm.time" :checked="alarm.enabled" @change="toggleAlarm(alarm.id, $event)">
+              <input type="checkbox" role="switch" :aria-label="alarm.time" :checked="alarm.enabled" @change="toggleAlarm(alarm.id, $event)">
               <span class="slider"></span>
             </label>
             <button v-else class="selection-indicator" :class="{ selected: isAlarmSelected(alarm.id) }" @click.stop="toggleSelectedAlarm(alarm.id)">
@@ -78,9 +79,9 @@
       </div>
 
       <!-- 世界时钟页面 -->
-      <div v-if="currentTab === 'world-clock'" class="tab-content centered-content">
+      <div v-if="currentTab === 'world-clock'" v-reveal class="tab-content centered-content">
         <ClockFace v-bind="clockHands"/>
-        <div class="digital-time">{{ currentTimeStr }}</div>
+        <div class="digital-time"><Metric :value="currentTimeStr"/></div>
         <div class="date-display">
           <div class="timezone-label">{{ currentTimezoneLabel }}</div>
           <div>{{ currentDateStr }}</div>
@@ -88,9 +89,9 @@
       </div>
 
       <!-- 秒表页面 -->
-      <div v-if="currentTab === 'stopwatch'" class="tab-content stopwatch-content">
+      <div v-if="currentTab === 'stopwatch'" v-reveal class="tab-content stopwatch-content">
         <div class="stopwatch-main">
-          <div class="stopwatch-display">{{ formatStopwatch(stopwatchTime) }}</div>
+          <div class="stopwatch-display"><Metric :value="formatStopwatch(stopwatchTime)" precise/></div>
           <div class="stopwatch-controls">
             <button class="control-btn btn-reset" :disabled="!stopwatchRunning && !stopwatchTime" @click="resetStopwatch">
               {{ stopwatchRunning ? '计次' : '重设' }}
@@ -100,26 +101,26 @@
             </button>
           </div>
         </div>
-        <div class="stopwatch-laps" v-if="laps.length > 0">
+        <AutoHeight class="stopwatch-laps" :open="!!laps.length">
           <ul class="lap-list">
-            <li v-for="(lap, index) in laps" :key="index" class="lap-item">
+            <li v-for="(lap, index) in laps" :key="laps.length - index" class="lap-item">
               <span>计次 {{ laps.length - index }}</span>
               <span>{{ formatStopwatch(lap) }}</span>
             </li>
           </ul>
-        </div>
+        </AutoHeight>
       </div>
 
       <!-- 计时器页面 -->
-      <div v-if="currentTab === 'timer'" class="tab-content centered-content">
-        <div class="timer-display" v-if="timerRunning || timerPaused">
+      <div v-if="currentTab === 'timer'" v-reveal class="tab-content centered-content">
+        <div v-reveal class="timer-display" v-if="timerRunning || timerPaused">
           <div class="timer-circle">
             <svg viewBox="0 0 100 100">
               <circle cx="50" cy="50" r="45" fill="none" stroke="#333" stroke-width="5" />
               <circle cx="50" cy="50" r="45" fill="none" stroke="var(--accent-color)" stroke-width="5"
                 stroke-dasharray="283" :stroke-dashoffset="timerProgress" transform="rotate(-90 50 50)" />
             </svg>
-            <div class="timer-text">{{ formatTimer(timerRemaining) }}</div>
+            <div class="timer-text"><Metric :value="formatTimer(timerRemaining)"/></div>
           </div>
           <div class="timer-controls">
             <button class="control-btn btn-reset" @click="cancelTimer">取消</button>
@@ -128,7 +129,7 @@
             </button>
           </div>
         </div>
-        <div class="timer-setup" v-else>
+        <div v-reveal class="timer-setup" v-else>
           <div class="wheel-picker-container">
             <Wheel v-model="timerInput.hours" label="小时" :max="23" unit="时"/>
             <Wheel v-model="timerInput.minutes" label="分钟" :max="59" unit="分"/>
@@ -139,12 +140,12 @@
           <div class="preset-timers">
             <div class="section-title">常用计时器</div>
             <div class="preset-list">
-              <div class="preset-card" @click="startPresetTimer(5 * 60)">
+              <div data-glow class="preset-card" @click="startPresetTimer(5 * 60)">
                 <div class="preset-time">00:05:00</div>
                 <div class="preset-label">即食面</div>
                 <button class="play-icon">▶</button>
               </div>
-              <div class="preset-card" @click="startPresetTimer(15 * 60)">
+              <div data-glow class="preset-card" @click="startPresetTimer(15 * 60)">
                 <div class="preset-time">00:15:00</div>
                 <div class="preset-label">面膜</div>
                 <button class="play-icon">▶</button>
@@ -155,8 +156,9 @@
       </div>
     </div>
 
-    <div class="shade" v-if="isTimezoneModalActive || isModalActive" @click="closeModal(); closeTimezoneModal()"></div>
-      <div class="edit-page" v-if="isTimezoneModalActive">
+    <Transition name="fade"><div class="shade" v-if="isTimezoneModalActive || isModalActive" @click="closeModal(); closeTimezoneModal()"></div></Transition>
+    <Sheet>
+      <div class="edit-page" role="dialog" aria-label="时区" v-if="isTimezoneModalActive">
         <div class="edit-header">
           <button class="btn-cancel" @click="closeTimezoneModal">返回</button>
           <span class="edit-title">当前时区</span>
@@ -172,6 +174,8 @@
         </div>
       </div>
 
+    </Sheet>
+    <Sheet>
     <div class="edit-page" role="dialog" aria-label="闹钟设置" v-if="isModalActive"
       @touchstart="trackTap" @touchmove="tapTarget = null" @touchcancel="tapTarget = null" @touchend="finishTap">
       <div class="edit-header">
@@ -231,7 +235,7 @@
       </div>
 
       <!-- 重复选择子页面 -->
-      <div class="sub-page" v-if="isRepeatModalActive">
+      <div v-reveal class="sub-page" v-if="isRepeatModalActive">
         <div class="edit-header">
           <button class="btn-cancel" @click="closeRepeatModal">返回</button>
           <span class="edit-title">重复</span>
@@ -250,7 +254,7 @@
         </div>
 
         <!-- 自定义：选择重复日期 -->
-        <div v-if="form.repeatMode === 'custom'" class="custom-days-section">
+        <AutoHeight :open="form.repeatMode === 'custom'" class="custom-days-section">
           <div class="section-header">选择重复日期</div>
           <div class="list-container" style="padding-top: 0;">
             <div v-for="day in weekDays" :key="day.value" class="list-item" @click="toggleDay(day.value)">
@@ -258,11 +262,11 @@
               <span class="check-icon" v-if="form.days.includes(day.value)">✓</span>
             </div>
           </div>
-        </div>
+        </AutoHeight>
       </div>
 
       <!-- 日期选择子页面 -->
-      <div class="sub-page" v-if="isDatePickerActive">
+      <div v-reveal class="sub-page" v-if="isDatePickerActive">
         <div class="edit-header">
           <button class="btn-cancel" @click="closeDatePicker">取消</button>
           <span class="edit-title">选择日期</span>
@@ -275,7 +279,7 @@
         </div>
       </div>
 
-      <div class="sub-page" v-if="isSnoozeModalActive">
+      <div v-reveal class="sub-page" v-if="isSnoozeModalActive">
         <div class="edit-header">
           <button class="btn-cancel" @click="closeSnoozeModal">返回</button>
           <span class="edit-title">稍后提示</span>
@@ -285,13 +289,13 @@
           <div class="list-item">
             <span>稍后提示</span>
             <label class="switch" @pointerdown.stop @click.stop>
-              <input type="checkbox" v-model="form.snoozeEnabled">
+              <input type="checkbox" role="switch" aria-label="稍后提示" v-model="form.snoozeEnabled">
               <span class="slider"></span>
             </label>
           </div>
         </div>
 
-        <div v-if="form.snoozeEnabled">
+        <AutoHeight :open="form.snoozeEnabled">
           <div class="section-header">提示间隔</div>
           <div class="list-container">
             <div v-for="option in snoozeIntervalOptions" :key="option.value" class="list-item"
@@ -310,10 +314,13 @@
               <span class="radio-icon" v-else>○</span>
             </div>
           </div>
-        </div>
+        </AutoHeight>
       </div>
     </div>
-    <div v-if="activeNotification || timerFinished" class="dialog-overlay">
+    </Sheet>
+    <Sheet alert>
+    <div v-if="activeNotification || timerFinished" class="dialog-overlay"
+      @click.self="activeNotification ? dismissNotification() : timerFinished = false">
       <div class="dialog-box" role="alertdialog">
         <div class="dialog-title">{{ activeNotification ? activeNotification.alarm.label || '闹钟响了' : '计时结束' }}</div>
         <div v-if="activeNotification">{{ activeNotification.alarm.time }}</div>
@@ -322,7 +329,9 @@
         <button class="dialog-cancel-text" @click="activeNotification ? dismissNotification() : timerFinished = false">停止</button>
       </div>
     </div>
+    </Sheet>
     <!-- 闹钟名称弹框 -->
+    <Sheet>
     <div v-if="isLabelModalActive" class="dialog-overlay" @click.self="closeLabelModal">
       <div class="dialog-box">
         <div class="dialog-title">闹钟名称</div>
@@ -335,7 +344,9 @@
       </div>
     </div>
 
+    </Sheet>
     <!-- 删除确认弹框 -->
+    <Sheet>
     <div v-if="isDeleteConfirmActive" class="dialog-overlay" @click.self="isDeleteConfirmActive = false">
       <div class="dialog-box">
         <div class="dialog-title">{{ deleteDialogTitle }}</div>
@@ -344,6 +355,8 @@
       </div>
     </div>
 
+    </Sheet>
+    <Transition name="fade">
     <div v-if="contextMenu.visible" class="context-menu-overlay" @click="closeAlarmContextMenu">
       <div class="context-menu" :style="{ left: `${contextMenu.x}px`, top: `${contextMenu.y}px` }" @click.stop>
         <button class="context-menu-item" @click="editAlarmFromContextMenu">编辑闹钟</button>
@@ -351,11 +364,14 @@
         <button class="context-menu-item" @click="enterSelectionModeFromContextMenu">多选闹钟</button>
       </div>
     </div>
-
+    </Transition>
   </div>
 </template>
 
 <script setup lang="ts">
+import AutoHeight from '../../motion/AutoHeight.vue'
+import Sheet from '../../motion/Sheet.vue'
+import Metric from '../../motion/Metric.vue'
 import { ref, computed, onMounted, onUnmounted, reactive, watch, nextTick } from 'vue'
 
 import ClockFace from './ClockFace.vue'
@@ -581,7 +597,7 @@ onUnmounted(() => {
   if (checkInterval) clearInterval(checkInterval)
   if (tipInterval) clearInterval(tipInterval)
   if (clockInterval) clearInterval(clockInterval)
-  if (stopwatchInterval) clearInterval(stopwatchInterval)
+  if (stopwatchInterval) cancelAnimationFrame(stopwatchInterval)
   if (timerInterval) clearInterval(timerInterval)
   if (snoozeTimeoutId) clearTimeout(snoozeTimeoutId)
   clearAlarmLongPress()
@@ -1404,20 +1420,23 @@ const formatStopwatch = (ms: number) => {
   return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}.${centiseconds.toString().padStart(2, '0')}`
 }
 
+function tickStopwatch() {
+  if (currentTab.value === 'stopwatch') stopwatchTime.value = stopwatchAccumulated + Date.now() - stopwatchStartTime
+  stopwatchInterval = requestAnimationFrame(tickStopwatch)
+}
+
 const toggleStopwatch = () => {
   if (stopwatchRunning.value) {
     // 停止
     stopwatchRunning.value = false
-    if (stopwatchInterval) clearInterval(stopwatchInterval)
+    if (stopwatchInterval) cancelAnimationFrame(stopwatchInterval)
     stopwatchAccumulated += Date.now() - stopwatchStartTime
     stopwatchTime.value = stopwatchAccumulated
   } else {
     // 启动
     stopwatchRunning.value = true
     stopwatchStartTime = Date.now()
-    stopwatchInterval = window.setInterval(() => {
-      stopwatchTime.value = stopwatchAccumulated + (Date.now() - stopwatchStartTime)
-    }, 10)
+    stopwatchInterval = requestAnimationFrame(tickStopwatch)
   }
 }
 
