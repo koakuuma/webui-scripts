@@ -44,4 +44,7 @@ await build({
     rollupOptions: { output: { assetFileNames:'index.css' } }
   }
 })
-fs.copyFileSync(new URL('../THIRD_PARTY_NOTICES.md', src), new URL('THIRD_PARTY_NOTICES.md', docs))
+// Keep the bundled dependencies' licenses in the published assets.
+const licenses = ['number-flow/LICENSE.md', 'esm-env/LICENSE'].map(file =>
+  fs.readFileSync(new URL('../node_modules/' + file, src), 'utf8').trim())
+fs.appendFileSync(new URL('home.js', docs), '/*!\n' + licenses.join('\n\n') + '\n*/\n')

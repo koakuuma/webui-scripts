@@ -24,3 +24,4 @@ dist-ssr
 *.sw?
 THIRD_PARTY_NOTICES.md
 MOTION.md
+/validation/
