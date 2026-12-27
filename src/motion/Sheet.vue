@@ -3,7 +3,7 @@
 </template>
 
 <script setup lang="ts">
-import { canMove } from './runtime'
+import { canMove, timing } from './runtime'
 import { origin, offset } from './vue'
 
 const props = defineProps<{ alert?: boolean }>()
@@ -24,7 +24,7 @@ function enter(el: Element, done: () => void) {
     { transform:from, opacity:0 },
     { transform:end + ' scale(1.012)', opacity:1, offset:.78 },
     { transform:end + ' scale(1)', opacity:1 }
-  ], { duration:410, easing:'cubic-bezier(.22,.55,.28,1)' })
+  ], timing('sheet','expand'))
   animation.onfinish = done
 }
 
@@ -39,7 +39,7 @@ function leave(el: Element, done: () => void) {
     return
   }
   const exit = target.animate([{ transform:target.style.getPropertyValue('--sheet-from'), opacity:0 }],
-    { duration:300, easing:'cubic-bezier(.4,0,.5,1)' })
+    { ...timing('move'), easing:'cubic-bezier(.4,0,.5,1)' })
   exit.onfinish = done
 }
 </script>

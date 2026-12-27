@@ -1,7 +1,7 @@
 <template>
   <div class="app-container">
     <ToolboxLink v-if="!isFullscreen" class="back-link" />
-    <button class="play-button" type="button" aria-label="进入全屏黑幕" @click="handlePlayClick"></button>
+    <button class="play-button" :inert="isFullscreen" type="button" aria-label="进入全屏黑幕" @click="handlePlayClick"></button>
 
     <div class="description">
       <p>播放按钮</p>
@@ -20,7 +20,7 @@
       @mousemove="handleMouseMove"
     >
       <div class="fullscreen-message">
-        点击鼠标退出全屏
+        {{ windowed ? '网页黑幕 · 点击或按 Esc 退出' : '点击鼠标退出全屏' }}
         <br />
         <br />
         鼠标静止 <span class="countdown"><Metric :value="countdownValue"/></span> 秒后提示文本将消失
@@ -41,6 +41,7 @@ type BrowserKeyboardApi = {
 
 const fullscreenDiv = ref<HTMLElement | null>(null)
 const isFullscreen = ref(false)
+const windowed = ref(false)
 const showCursor = ref(false)
 const showMessage = ref(false)
 const countdownValue = ref(5)
@@ -59,6 +60,10 @@ const getKeyboardApi = () => {
 
 const suppressKeyboardInput = (event: Event) => {
   if (!isFullscreen.value) return
+  if (windowed.value) {
+    if (event instanceof KeyboardEvent && event.key === 'Escape') resetState()
+    return
+  }
 
   event.preventDefault()
   event.stopPropagation()
@@ -124,17 +129,24 @@ const enterFullscreen = async () => {
       (el as any).webkitRequestFullscreen()
     } else if ((el as any).msRequestFullscreen) {
       (el as any).msRequestFullscreen()
+    } else {
+      windowed.value = true
     }
 
     isFullscreen.value = true
     hideCursorAfterDelay()
-    await lockKeyboardIfSupported()
+    if (!windowed.value) await lockKeyboardIfSupported()
+    else handleMouseMove()
   } catch {
-    resetState()
+    // Embedded browsers can deny fullscreen. Never lock the keyboard in this mode.
+    windowed.value = true
+    isFullscreen.value = true
+    handleMouseMove()
   }
 }
 
 const exitFullscreen = () => {
+  if (windowed.value) return resetState()
   unlockKeyboardIfSupported()
 
   if (document.exitFullscreen) {
@@ -151,6 +163,7 @@ const exitFullscreen = () => {
 }
 
 const resetState = () => {
+  windowed.value = false
   isFullscreen.value = false
   showCursor.value = false
   showMessage.value = false
@@ -163,7 +176,6 @@ const resetState = () => {
   if (countdownInterval) clearInterval(countdownInterval)
 
   countdownValue.value = messageDisplayTime / 1000
-
 }
 
 const handleFullscreenClick = () => {

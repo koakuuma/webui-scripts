@@ -76,7 +76,8 @@ body {
   left: 50%;
   transform: translate(-50%, -50%);
   color: rgba(200, 200, 200, 0.7);
-  font-size: 24px;
+  width:min(90%,620px);
+  font-size:clamp(15px,4vw,24px);
   text-align: center;
   opacity:0;
   pointer-events: none;

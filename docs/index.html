@@ -1,14 +1,34 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html data-theme="light" lang="zh-CN">
 <head>
+  <style>@view-transition { navigation:auto }</style>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>WebUI 工具箱</title>
+  <script>try{if(localStorage.getItem('webui-theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}</script>
   <link rel="stylesheet" href="./index.css">
 </head>
 <body>
+  <div class="ambient" aria-hidden="true">
+    <svg viewBox="0 0 340 680">
+      <path id="ribbon" pathLength="100" d="M-70 8C20 115 350 106 263 288S-62 475 95 697"/>
+      <use href="#ribbon" class="trail"/><use href="#ribbon" class="tip"/>
+    </svg>
+    <svg viewBox="0 0 340 680">
+      <path id="wave" pathLength="100" d="M-66 -50C264 128 22 265 120 402S344 520 293 738"/>
+      <use href="#wave" class="trail"/><use href="#wave" class="tip"/>
+    </svg>
+  </div>
   <header><nav>
     <span class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-5 9 5-9 5zM3 12l9 5 9-5M3 16l9 5 9-5"/></svg>WebUI</span>
+    <button type="button" class="theme-toggle" data-tip="切换深浅色" aria-label="切换深浅色">
+    <svg class="sun" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>
+    </svg>
+    <svg class="moon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M20.5 14a9 9 0 0 1-11-11 9.1 9.1 0 1 0 11 11Z"/>
+    </svg>
+  </button>
     <a href="https://github.com/koakuuma/webui-scripts" target="_blank" rel="noopener">GitHub
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg>
     </a>
@@ -20,31 +40,31 @@
         <input type="search" placeholder="搜索工具" aria-label="搜索工具"><kbd>/</kbd>
       </label>
     </div>
-    <section aria-label="全部工具"><a class="tool alarm-manager" href="./alarm-manager/" data-terms="alarm-manager clock timer">
+    <section aria-label="全部工具"><a data-glow class="tool alarm-manager" href="./alarm-manager/" data-terms="alarm-manager clock timer">
       <div class="art" aria-hidden="true"><div class="dial"><i style="--i:0">12</i><i style="--i:1">1</i><i style="--i:2">2</i><i style="--i:3">3</i><i style="--i:4">4</i><i style="--i:5">5</i><i style="--i:6">6</i><i style="--i:7">7</i><i style="--i:8">8</i><i style="--i:9">9</i><i style="--i:10">10</i><i style="--i:11">11</i><b></b></div><div class="widget">07:30 <em></em><small>起床 · 工作日</small></div></div>
       <div class="caption"><h2>闹钟管理</h2><p>世界时钟、闹钟、秒表与计时器</p>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
       </div>
     </a>
-<a class="tool calabi-yau-rhythm-pad" href="./calabi-yau-rhythm-pad/" data-terms="calabi-yau-rhythm-pad 音乐 节奏">
+<a data-glow class="tool calabi-yau-rhythm-pad" href="./calabi-yau-rhythm-pad/" data-terms="calabi-yau-rhythm-pad 音乐 节奏">
       <div class="art" aria-hidden="true"><div class="pads"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i><i style="--i:6"></i><i style="--i:7"></i><i style="--i:8"></i><i style="--i:9"></i><i style="--i:10"></i><i style="--i:11"></i><i style="--i:12"></i><i style="--i:13"></i><i style="--i:14"></i><i style="--i:15"></i></div></div>
       <div class="caption"><h2>卡拉彼丘 Pad 琴</h2><p>轻触 16 个打击垫，演奏你的旋律</p>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
       </div>
     </a>
-<a class="tool keyboard-tester" href="./keyboard-tester/" data-terms="keyboard-tester 按键">
+<a data-glow class="tool keyboard-tester" href="./keyboard-tester/" data-terms="keyboard-tester 按键">
       <div class="art" aria-hidden="true"><div class="keys"><i>Q</i><i>W</i><i>E</i><i>R</i><i>T</i><i>Y</i><i>A</i><i>S</i><i>D</i><i>F</i><i>G</i><i>H</i><i>Z</i><i>X</i><i>C</i><i>V</i><i>B</i><i>N</i></div></div>
       <div class="caption"><h2>键盘测试</h2><p>检查每个按键的按下与回弹</p>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
       </div>
     </a>
-<a class="tool markdown-editor" href="./markdown-editor/" data-terms="markdown-editor md 预览 渲染">
+<a data-glow class="tool markdown-editor" href="./markdown-editor/" data-terms="markdown-editor md 预览 渲染">
       <div class="art" aria-hidden="true"><div class="paper"><b>#</b> Markdown<div></div><div></div><strong>✓</strong> Task list</div></div>
       <div class="caption"><h2>Markdown 编辑器</h2><p>分屏写作与实时预览</p>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
       </div>
     </a>
-<a class="tool all-black" href="./all-black/" data-terms="all-black 黑屏">
+<a data-glow class="tool all-black" href="./all-black/" data-terms="all-black 黑屏">
       <div class="art" aria-hidden="true"><div class="eclipse"></div></div>
       <div class="caption"><h2>All Black</h2><p>一键切换全屏黑幕</p>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
@@ -52,6 +72,7 @@
     </a></section>
     <p id="empty" role="status" hidden>没有找到匹配的工具</p>
   </main>
+  <script type="module" src="./home.js"></script>
   <script>
     const input = document.querySelector('input')
     const links = [...document.querySelectorAll('.tool')]

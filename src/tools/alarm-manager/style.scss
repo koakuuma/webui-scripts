@@ -70,12 +70,11 @@ time { display:block; font-size:58px }
 .switch { width:51px; height:31px; position:relative; flex-shrink:0 }
 .switch input { position:absolute; opacity:0; inset:-5px 0; z-index:1; cursor:pointer; margin:0; width:100%; height:41px }
 .slider { display:block; height:100%; background:#39393d; border-radius:20px; transition:background .2s }
-.slider:after { display:block; content:''; position:absolute; top:2px; left:2px; width:27px; height:27px; border-radius:50%; background:white; box-shadow:0 2px 5px #0003; transition:transform var(--move) var(--spring),scale var(--move) var(--spring); transform-origin:left }
+.slider:after { display:block; content:''; position:absolute; top:2px; left:2px; width:27px; height:27px; border-radius:50%; background:white; box-shadow:0 2px 5px #0003; transition:transform var(--move) var(--spring),scale var(--move) var(--spring); transform-origin:center }
 .switch input:checked + .slider { background:#30d158 }
-.switch input:checked + .slider:after { transform:translateX(20px); transform-origin:right }
+.switch input:checked + .slider:after { transform:translateX(20px) }
 .switch input:active + .slider:after { scale:1.22 .93; transition-duration:var(--press) }
-.switch input:checked:active + .slider:after { transform:translateX(16px) }
-.switch .slider:after { transform-origin:center }
+.switch input:checked:active + .slider:after { transform:translateX(14px) }
 .switch input:active:not(:checked) + .slider:after { transform:translateX(3px) }
 .switch input:focus-visible + .slider { outline:2px solid var(--accent-color) }
 .selection-indicator,.radio-check { width:24px; min-height:24px; height:24px; border-radius:50%; border:1px solid #737375; flex-shrink:0 }
@@ -116,6 +115,7 @@ time { display:block; font-size:58px }
 }
 .edit-page:has(.edit-content) { overflow:hidden; padding-bottom:0 }
 .edit-content { overflow:auto; height:calc(100% - 62px); padding-bottom:calc(14px + var(--bottom)); scrollbar-width:none }
+.edit-page:has(.sub-page) > :is(.edit-header,.edit-content) { visibility:hidden }
 .sub-page { position:fixed; inset:0; z-index:2; width:100% }
 .edit-header { position:sticky; top:0; z-index:1; background:var(--surface); height:62px }
 .edit-title,.btn-save { font-weight:600 }

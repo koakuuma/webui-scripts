@@ -6,7 +6,7 @@
 
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, watch } from 'vue'
-import { canMove } from './runtime'
+import { canMove, timing } from './runtime'
 
 const props = withDefaults(defineProps<{ open?: boolean }>(), { open:true })
 const shell = ref<HTMLElement>()
@@ -26,7 +26,7 @@ function resize() {
   target.style.height = next + 'px'
   if (last < 0 || !canMove()) return
   animation = target.animate([{ height:last + 'px' }, { height:next + 'px' }],
-    { duration:270, easing:'cubic-bezier(.2,.8,.25,1)' })
+    timing('move'))
   animation.onfinish = () => { animation = undefined }
 }
 onMounted(() => {

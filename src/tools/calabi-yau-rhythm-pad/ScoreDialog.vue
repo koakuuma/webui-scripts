@@ -1,5 +1,5 @@
 <template>
-  <dialog ref="box" aria-labelledby="dialogTitle" @click.self="box?.close()" @close="request++">
+  <dialog ref="box" aria-labelledby="dialogTitle" @click.self="box?.close()" @close="cancelRequest">
     <form v-reveal v-if="market" class="market" @submit.prevent>
       <div class="dialog-title">
         <button type="button" aria-label="返回导入琴谱" @click="showMarket(false)">
@@ -55,7 +55,7 @@
 
 <script setup lang="ts">
 import { openDialog } from '../../motion/vue'
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, onUnmounted, ref } from 'vue'
 import { parseRecording, type Note } from './pad'
 
 const emit = defineEmits<{ load: [notes: Note[], marks: number[]] }>()
@@ -67,6 +67,13 @@ const manual = ref(false)
 const error = ref('')
 const result = ref('')
 let request = 0
+let controller: AbortController | undefined
+function cancelRequest() {
+  request++
+  controller?.abort()
+  loading.value = ''
+}
+onUnmounted(cancelRequest)
 
 // Only bundle the URLs. Each score is fetched on demand, including on GitHub Pages.
 const files = import.meta.glob<string>('./scores/*.txt', { eager: true, query: '?url', import: 'default' })
@@ -81,7 +88,7 @@ const marketError = ref('')
 const matches = computed(() => scores.filter(s => s.name.toLowerCase().includes(query.value.trim().toLowerCase())))
 
 async function showMarket(visible: boolean) {
-  request++
+  cancelRequest()
   market.value = visible
   loading.value = query.value = marketError.value = ''
   await nextTick()
@@ -94,7 +101,8 @@ async function choose(url: string) {
   loading.value = url
   marketError.value = ''
   try {
-    const response = await fetch(url)
+    controller = new AbortController()
+    const response = await fetch(url, { signal:controller.signal })
     if (!response.ok) throw new Error()
     const text = await response.text()
     if (id !== request || !box.value?.open) return
@@ -109,7 +117,7 @@ async function choose(url: string) {
 }
 
 function reset() {
-  request++
+  cancelRequest()
   result.value = error.value = ''
 }
 

@@ -32,7 +32,7 @@ function start() {
     if (e.target === svg) svg.classList.remove('awake', 'flick')
   }, { signal }))
   document.addEventListener('pointermove', e => {
-    if (frame || !canMove() || e.pointerType !== 'mouse') return
+    if (frame || !canMove() || e.pointerType !== 'mouse' || !ribbons.some(svg => svg.classList.contains('awake'))) return
     frame = requestAnimationFrame(() => {
       frame = 0
       for (const svg of ribbons) {

@@ -2,6 +2,7 @@
   <main
     class="vscode-shell"
     :class="{
+      initializing,
       'is-editor-focused': activePane === 'editor',
       'is-preview-focused': activePane === 'preview'
     }"
@@ -18,15 +19,16 @@
         <span class="title-text">{{ titleText }}</span>
       </div>
       <div class="titlebar-actions">
-        <button type="button" title="从 JSON 备份合并文档，同名文件自动编号" :disabled="importing" @click="backupInput?.click()">导入</button>
+        <ThemeButton />
+        <button class="busy" :aria-busy="importing" type="button" data-tip="从 JSON 备份合并文档，同名文件自动编号" :disabled="importing" @click="backupInput?.click()">导入</button>
         <input ref="backupInput" type="file" accept=".json,application/json" hidden @change="importWorkspace">
-        <button type="button" title="下载全部文档及布局的 JSON 备份" :disabled="!files.length" @click="exportWorkspace">导出</button>
+        <button type="button" data-tip="下载全部文档及布局的 JSON 备份" :disabled="!files.length" @click="exportWorkspace">导出</button>
         <button type="button" class="save" :disabled="!activeFile" @click="saveActiveFile">保存</button>
       </div>
     </header>
 
     <section :inert="importing" class="workbench" :style="{ '--sidebar-width': `${sidebarWidth}px` }">
-      <button v-if="sidebarOpen" class="backdrop" aria-label="关闭文件列表" @click="sidebarOpen = false"></button>
+      <Transition name="fade"><button v-if="sidebarOpen" class="backdrop" aria-label="关闭文件列表" @click="sidebarOpen = false"></button></Transition>
       <aside class="sidebar" :class="{ open: sidebarOpen }" @mousedown="setActivePane('sidebar')">
         <div class="sidebar-header">
           <span>文件</span>
@@ -34,11 +36,13 @@
         </div>
 
         <div class="sidebar-section">
-          <div v-if="files.length" class="file-list">
-            <template v-for="file in files" :key="file.id">
+          <TransitionGroup v-if="files.length" v-memo="[fileRows, activeFileId, renamingFileId, renameFileName]" class="file-list" tag="div" name="file">
+            <template v-for="file in fileRows" :key="file.id">
               <button
                 v-if="renamingFileId !== file.id"
                 class="file-item"
+                draggable="true" @dragstart="dragFile($event, file.id)"
+                @dragend="endDrag" @dragover.prevent @drop.prevent="dropFile(file.id)"
                 :class="{ 'is-active': file.id === activeFileId }"
                 type="button"
                 @click="selectFile(file.id)"
@@ -65,7 +69,7 @@
                 />
               </form>
             </template>
-          </div>
+          </TransitionGroup>
 
           <div v-else class="empty-state">
             <p>暂无文档</p>
@@ -78,7 +82,7 @@
         <span class="splitter-grip"></span>
       </div>
 
-      <section class="editor-area">
+      <section v-reveal="activeFileId" class="editor-area">
         <div class="editor-tabs">
           <div class="editor-tab is-active">
             <span class="file-icon">M</span>
@@ -129,19 +133,24 @@
       </section>
     </section>
 
-    <div v-if="message" class="notice" role="status">{{ message }}</div>
+    <Transition name="toast">
+      <div v-if="message || importing || activeFile?.dirty" class="notice" role="status">
+        {{ message || (importing ? '正在导入…' : '未保存 · 停止编辑 1 分钟后自动保存') }}
+      </div>
+    </Transition>
     <footer class="status-bar">
       <div class="status-left">
         <span>Markdown</span>
-        <span>{{ cursorStatus }}</span>
-        <span>{{ lineCount }} 行</span>
+        <Metric :value="cursorStatus" />
+        <Metric :value="lineCount + ' 行'" />
       </div>
       <div class="status-right">
         <span>Ctrl+S</span>
-        <span v-if="activeFile" title="停止编辑 1 分钟后自动保存">{{ activeFile.dirty ? '未保存' : '已保存' }}</span>
+        <span v-if="activeFile" data-tip="停止编辑 1 分钟后自动保存">{{ activeFile.dirty ? '未保存' : '已保存' }}</span>
       </div>
     </footer>
 
+    <Transition name="menu">
     <div
       v-if="contextMenu.visible"
       class="context-menu"
@@ -150,7 +159,9 @@
       <button class="context-menu-item" type="button" @click="beginRenameFromContext">重命名</button>
       <button class="context-menu-item danger" type="button" @click="deleteContextFile">删除文件</button>
     </div>
+    </Transition>
 
+    <Transition name="menu">
     <div
       v-if="editorContextMenu.visible"
       class="context-menu"
@@ -160,6 +171,7 @@
       <button class="context-menu-item" type="button" @click="pasteIntoEditor">粘贴</button>
       <button class="context-menu-item" type="button" @click="cutFromEditor">剪切</button>
     </div>
+    </Transition>
   </main>
 </template>
 

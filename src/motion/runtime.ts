@@ -1,8 +1,13 @@
 import './motion.css'
 
 export const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-export const canMove = () => !reduced.matches && !document.hidden
+export const canMove = () => !reduced.matches && !document.hidden && !document.documentElement.hasAttribute('data-limited')
 let transition: ViewTransition | undefined
+const tokens = getComputedStyle(document.documentElement)
+export const timing = (name: string, ease = 'ease') => ({
+  duration: parseFloat(tokens.getPropertyValue('--' + name)),
+  easing: tokens.getPropertyValue('--' + ease).trim()
+})
 
 // Keep the old snapshot opaque behind the moving feather. Never queue clicks.
 export function refresh(update: () => void) {
@@ -67,22 +72,43 @@ export function installMotion() {
     if ((e.target as Element).closest('.theme-toggle')) toggleTheme()
   }, { signal })
 
+  // Sample a short burst only after input. Recover on the next smooth interaction.
+  let sample = 0
+  function sampleRate() {
+    if (sample || reduced.matches || document.hidden) return
+    let last = 0
+    let frames = 0
+    let slow = 0
+    function tick(time: number) {
+      sample = 0
+      if (document.hidden) return
+      if (last && time - last > 34) slow++
+      last = time
+      if (++frames >= 12 || slow >= 3) {
+        root.toggleAttribute('data-limited', slow >= 3)
+      } else sample = requestAnimationFrame(tick)
+    }
+    sample = requestAnimationFrame(tick)
+  }
+  document.addEventListener('pointerdown', sampleRate, { signal, passive:true })
   let frame = 0
-  let pointer: PointerEvent
+  let pointer: PointerEvent | undefined
   function draw() {
     frame = 0
+    if (!pointer) return
     const target = pointer.target as Element
     const card = target.closest<HTMLElement>('[data-glow]')
-    if (card) {
+    if (card && canMove()) {
       const box = card.getBoundingClientRect()
       card.style.setProperty('--gx', pointer.clientX - box.left + 'px')
       card.style.setProperty('--gy', pointer.clientY - box.top + 'px')
     }
     const row = target.closest<HTMLElement>('.file-item')
     if (row && row.parentElement) place(row.parentElement, row)
+    pointer = undefined
   }
   document.addEventListener('pointermove', e => {
-    if (e.pointerType !== 'mouse' || !canMove() || e.buttons) return
+    if (e.pointerType !== 'mouse' || document.hidden || e.buttons) return
     if (!(e.target as Element).closest('[data-glow],.file-item')) return
     pointer = e
     if (!frame) frame = requestAnimationFrame(draw)
@@ -100,6 +126,7 @@ export function installMotion() {
   }
   function show(e: Event) {
     const next = (e.target as Element).closest<HTMLElement>('[data-tip]')
+    if (e.type === 'focusin' && !next?.matches(':focus-visible')) return
     if (next === anchor) return
     hide()
     if (!next?.dataset.tip || (e instanceof PointerEvent && e.pointerType !== 'mouse')) return
@@ -116,6 +143,7 @@ export function installMotion() {
     }, 360)
   }
   document.addEventListener('pointerover', show, { signal })
+  document.addEventListener('click', hide, { signal, capture:true })
   document.addEventListener('focusin', show, { signal })
   document.addEventListener('pointerout', e => { if (!e.relatedTarget) hide() }, { signal })
   for (const event of ['pointerdown','keydown','focusout','scroll','visibilitychange']) {
@@ -124,6 +152,8 @@ export function installMotion() {
   return () => {
     controller.abort()
     cancelAnimationFrame(frame)
+    cancelAnimationFrame(sample)
+    root.removeAttribute('data-limited')
     hide()
     tip.remove()
     transition?.skipTransition()

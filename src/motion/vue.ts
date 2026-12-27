@@ -27,10 +27,10 @@ const segments: ObjectDirective<HTMLElement> = {
   unmounted(el) { observers.get(el)?.disconnect() }
 }
 
-let trigger: HTMLElement | null
+let trigger: DOMRect | null
 const origins = new WeakMap<HTMLElement, DOMRect>()
 export function origin(el: HTMLElement) {
-  if (trigger) origins.set(el, trigger.getBoundingClientRect())
+  if (trigger) origins.set(el, trigger)
 }
 export function offset(el: HTMLElement) {
   const b = el.getBoundingClientRect()
@@ -46,14 +46,20 @@ export function offset(el: HTMLElement) {
 export function openDialog(el?: HTMLDialogElement) {
   if (!el || el.open) return
   origin(el)
+  // The UA centres a modal in the viewport. Set the source before its first style calculation.
+  if (trigger) {
+    const x = trigger.left + trigger.width / 2 - innerWidth / 2
+    const y = trigger.top + trigger.height / 2 - innerHeight / 2
+    el.style.setProperty('--from', 'translate(' + x + 'px,' + y + 'px) scale(.28)')
+  }
   el.showModal()
-  el.style.setProperty('--from', offset(el))
 }
 
 export function motion(app: App) {
   const dispose = installMotion()
   const remember = (e: Event) => {
-    trigger = (e.target as Element).closest('button,.alarm-card,.setting-item,.list-item')
+    const button = (e.target as Element).closest('button,.alarm-card,.setting-item')
+    trigger = button && !button.matches('[data-pad],.file-item,.nav-item') ? button.getBoundingClientRect() : null
   }
   document.addEventListener('click', remember, true)
   app.component('ThemeButton', ThemeButton)

@@ -22,3 +22,5 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+THIRD_PARTY_NOTICES.md
+MOTION.md

@@ -1,5 +1,7 @@
 ﻿import { defineComponent, computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import DOMPurify from 'dompurify'
+import { createOrderQueue, restoreOrder } from './order'
+import Metric from '../../motion/Metric.vue'
 import ToolboxLink from '../../components/ToolboxLink.vue'
 import MarkdownIt from 'markdown-it'
 import hljs from 'highlight.js'
@@ -11,7 +13,7 @@ import renderMathInElement from 'katex/dist/contrib/auto-render'
 
 export default defineComponent({
   name: 'MarkdownEditorApp',
-  components: { ToolboxLink },
+  components: { ToolboxLink, Metric },
   setup() {
 
 type MarkdownFileRecord = {
@@ -84,7 +86,10 @@ const renameInput = ref<HTMLInputElement | null>(null)
 const editorGrid = ref<HTMLElement | null>(null)
 const editorInstance = shallowRef<monaco.editor.IStandaloneCodeEditor | null>(null)
 
+const initializing = ref(true)
 const files = ref<MarkdownFileRecord[]>([])
+// Keep TransitionGroup from measuring the full sidebar on every Monaco cursor event.
+const fileRows = computed(() => files.value.map(({ id, name, dirty }) => ({ id, name, dirty })))
 const activeFileId = ref('')
 const activePane = ref<'editor' | 'preview' | 'sidebar'>('editor')
 const renderedContent = ref('')
@@ -298,10 +303,9 @@ async function putSetting<T>(key: string, value: T) {
   return new Promise<void>((resolve, reject) => {
     const transaction = database.transaction(SETTINGS_STORE, 'readwrite')
     const store = transaction.objectStore(SETTINGS_STORE)
-    const request = store.put({ key, value })
-
-    request.onsuccess = () => resolve()
-    request.onerror = () => reject(request.error)
+    transaction.oncomplete = () => resolve()
+    transaction.onabort = () => reject(transaction.error)
+    store.put({ key, value })
   })
 }
 
@@ -371,13 +375,20 @@ function defineMonacoTheme() {
   })
 }
 
+function editorTheme() {
+  return document.documentElement.dataset.theme === 'light' ? 'vs' : 'vscode-markdown-dark'
+}
+function syncTheme() {
+  monaco.editor.setTheme(editorTheme())
+}
+
 function createEditor() {
   if (!editorHost.value) return
 
   editorInstance.value = monaco.editor.create(editorHost.value, {
     value: '',
     language: 'markdown',
-    theme: 'vscode-markdown-dark',
+    theme: editorTheme(),
     automaticLayout: true,
     minimap: { enabled: false },
     wordWrap: 'on',
@@ -662,6 +673,25 @@ function setActivePane(pane: 'editor' | 'preview' | 'sidebar') {
   }
 }
 
+let dragged = ''
+const reorder = createOrderQueue(
+  () => files.value,
+  order => putSetting('fileOrder', order),
+  () => notify('排序未保存，已恢复原顺序')
+)
+function dragFile(event: DragEvent, id: string) {
+  dragged = id
+  if (event.dataTransfer) {
+    event.dataTransfer.effectAllowed = 'move'
+    event.dataTransfer.setData('application/x-webui-file', id)
+  }
+}
+function endDrag() { dragged = '' }
+function dropFile(target: string) {
+  void reorder(dragged, target)
+  endDrag()
+}
+
 async function startCreateFile() {
   closeContextMenu()
   cancelRenameFile()
@@ -824,7 +854,9 @@ async function persistLayout() {
 }
 
 async function loadWorkspace() {
-  files.value = await getAllFiles()
+  const [records, savedOrder] = await Promise.all([getAllFiles(), getSetting<string[]>('fileOrder')])
+  restoreOrder(records, savedOrder ?? [])
+  files.value = records
   const savedLayout = await getSetting<{ sidebarWidth: number, previewWidth: number }>('layout')
   if (savedLayout) {
     sidebarWidth.value = Math.max(MIN_SIDEBAR_WIDTH, Math.min(MAX_SIDEBAR_WIDTH, savedLayout.sidebarWidth))
@@ -848,6 +880,7 @@ async function loadWorkspace() {
 function startSidebarResize() {
   closeContextMenu()
   isResizingSidebar = true
+  document.body.classList.add('resizing')
   document.body.style.cursor = 'col-resize'
   document.body.style.userSelect = 'none'
 }
@@ -855,6 +888,7 @@ function startSidebarResize() {
 function startPreviewResize() {
   closeContextMenu()
   isResizingPreview = true
+  document.body.classList.add('resizing')
   document.body.style.cursor = 'col-resize'
   document.body.style.userSelect = 'none'
 }
@@ -1115,7 +1149,18 @@ async function handlePreviewClick(event: MouseEvent) {
   }, 1200)
 }
 
+let dragFrame = 0
+let pendingMove: MouseEvent | undefined
 function handlePointerMove(event: MouseEvent) {
+  if (!isResizingSidebar && !isResizingPreview && !middleScrollState.value) return
+  pendingMove = event
+  if (!dragFrame) dragFrame = requestAnimationFrame(flushMove)
+}
+function flushMove() {
+  dragFrame = 0
+  const event = pendingMove
+  pendingMove = undefined
+  if (!event) return
   if (middleScrollState.value) {
     const { target, startY, startTop } = middleScrollState.value
     const nextTop = Math.max(0, startTop + (event.clientY - startY) * 5)
@@ -1143,6 +1188,11 @@ function handlePointerMove(event: MouseEvent) {
 }
 
 function stopSidebarResize() {
+  if (dragFrame) {
+    cancelAnimationFrame(dragFrame)
+    flushMove()
+  }
+  document.body.classList.remove('resizing')
   if (middleScrollState.value) {
     middleScrollState.value = null
   }
@@ -1208,7 +1258,12 @@ md.renderer.rules.fence = (tokens: any[], idx: number) => {
 onMounted(async () => {
   configureMonacoEnvironment()
   defineMonacoTheme()
-  await loadWorkspace()
+  window.addEventListener('webui-theme', syncTheme)
+  try {
+    await loadWorkspace()
+  } finally {
+    initializing.value = false
+  }
   await nextTick()
   createEditor()
   syncEditorWithActiveFile()
@@ -1223,6 +1278,9 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  window.removeEventListener('webui-theme', syncTheme)
+  cancelAnimationFrame(dragFrame)
+  document.body.classList.remove('resizing')
   window.removeEventListener('resize', handleResize)
   window.removeEventListener('keydown', handleKeydown, true)
   window.removeEventListener('pagehide', flushChanges)
@@ -1254,13 +1312,14 @@ watch(browserTitle, (value) => {
 }, { immediate: true })
 
     return {
+      initializing, dragFile, endDrag, dropFile,
       returnToToolbox,
       backupInput, exportWorkspace, importWorkspace, importing, sidebarOpen, message, saveActiveFile,
       activePane,
       titleText,
       sidebarWidth,
       startCreateFile,
-      files,
+      files, fileRows,
       renamingFileId,
       activeFileId,
       selectFile,

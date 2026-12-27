@@ -35,7 +35,7 @@ const cards = [...new Set([...Object.keys(gallery), ...tools])].filter(id => too
 fs.mkdirSync(docs, { recursive: true })
 const template = fs.readFileSync(new URL('index.html', src), 'utf8')
 fs.writeFileSync(new URL('index.html', docs), template.replace('<!-- tools -->', cards)
-  .replace('<!-- theme -->', fs.readFileSync(new URL('motion/ThemeButton.vue', src),'utf8').split('<template>')[1].split('</template>')[0]))
+  .replace('<!-- theme -->', fs.readFileSync(new URL('motion/ThemeButton.vue', src),'utf8').split('<template>')[1].split('</template>')[0].trim()))
 await build({
   configFile: false,
   build: {
@@ -44,3 +44,4 @@ await build({
     rollupOptions: { output: { assetFileNames:'index.css' } }
   }
 })
+fs.copyFileSync(new URL('../THIRD_PARTY_NOTICES.md', src), new URL('THIRD_PARTY_NOTICES.md', docs))

@@ -82,7 +82,7 @@
       <div v-if="currentTab === 'world-clock'" v-reveal class="tab-content centered-content">
         <ClockFace v-bind="clockHands"/>
         <div class="digital-time"><Metric :value="currentTimeStr"/></div>
-        <div class="date-display">
+        <div v-reveal="currentTimezoneLabel" class="date-display">
           <div class="timezone-label">{{ currentTimezoneLabel }}</div>
           <div>{{ currentDateStr }}</div>
         </div>
@@ -91,7 +91,7 @@
       <!-- 秒表页面 -->
       <div v-if="currentTab === 'stopwatch'" v-reveal class="tab-content stopwatch-content">
         <div class="stopwatch-main">
-          <div class="stopwatch-display"><Metric :value="formatStopwatch(stopwatchTime)" precise/></div>
+          <div class="stopwatch-display"><Metric :value="formatStopwatch(stopwatchTime).split('.')[0]"/>.<span ref="fraction">{{ formatStopwatch(stopwatchTime).slice(-2) }}</span></div>
           <div class="stopwatch-controls">
             <button class="control-btn btn-reset" :disabled="!stopwatchRunning && !stopwatchTime" @click="resetStopwatch">
               {{ stopwatchRunning ? '计次' : '重设' }}
@@ -158,7 +158,7 @@
 
     <Transition name="fade"><div class="shade" v-if="isTimezoneModalActive || isModalActive" @click="closeModal(); closeTimezoneModal()"></div></Transition>
     <Sheet>
-      <div class="edit-page" role="dialog" aria-label="时区" v-if="isTimezoneModalActive">
+      <div class="edit-page" role="dialog" aria-modal="true" aria-label="时区" v-if="isTimezoneModalActive">
         <div class="edit-header">
           <button class="btn-cancel" @click="closeTimezoneModal">返回</button>
           <span class="edit-title">当前时区</span>
@@ -176,7 +176,7 @@
 
     </Sheet>
     <Sheet>
-    <div class="edit-page" role="dialog" aria-label="闹钟设置" v-if="isModalActive"
+    <div class="edit-page" role="dialog" aria-modal="true" aria-label="闹钟设置" :inert="isLabelModalActive || isDeleteConfirmActive" v-if="isModalActive"
       @touchstart="trackTap" @touchmove="tapTarget = null" @touchcancel="tapTarget = null" @touchend="finishTap">
       <div class="edit-header">
         <button class="btn-cancel" @click="closeModal">取消</button>
@@ -184,7 +184,7 @@
         <button class="btn-save" @click="saveAlarm">完成</button>
       </div>
 
-      <div class="edit-content">
+      <div v-reveal="!isRepeatModalActive && !isDatePickerActive && !isSnoozeModalActive" class="edit-content">
         <div class="wheel-picker-container time-picker">
           <Wheel v-model="selectedHour" label="小时" :max="23"/>
           <Wheel v-model="selectedMinute" label="分钟" :max="59"/>
@@ -333,7 +333,7 @@
     <!-- 闹钟名称弹框 -->
     <Sheet>
     <div v-if="isLabelModalActive" class="dialog-overlay" @click.self="closeLabelModal">
-      <div class="dialog-box">
+      <div class="dialog-box" role="dialog" aria-modal="true" aria-label="闹钟名称">
         <div class="dialog-title">闹钟名称</div>
         <div class="dialog-input-wrap">
           <input ref="labelInputRef" type="text" v-model="labelInputTemp" class="dialog-input" @keydown.enter="confirmLabel" placeholder="闹钟" maxlength="20">
@@ -348,7 +348,7 @@
     <!-- 删除确认弹框 -->
     <Sheet>
     <div v-if="isDeleteConfirmActive" class="dialog-overlay" @click.self="isDeleteConfirmActive = false">
-      <div class="dialog-box">
+      <div class="dialog-box" role="alertdialog" aria-modal="true" :aria-label="deleteDialogTitle">
         <div class="dialog-title">{{ deleteDialogTitle }}</div>
         <button class="dialog-confirm danger" @click="confirmDeleteAlarm">删除</button>
         <button class="dialog-cancel-text" @click="isDeleteConfirmActive = false">取消</button>
@@ -516,9 +516,10 @@ const clockHands = reactive({ hour: 0, minute: 0, second: 0 })
 
 // 秒表相关
 const stopwatchTime = ref(0)
+const fraction = ref<HTMLElement>()
 const stopwatchRunning = ref(false)
 const laps = ref<number[]>([])
-let stopwatchInterval: number | null = null
+let stopwatchFrame = 0
 let stopwatchStartTime = 0
 let stopwatchAccumulated = 0
 
@@ -560,6 +561,7 @@ const timerProgress = computed(() => {
   return circumference * (1 - timerRemaining.value / timerTotal.value)
 })
 
+const events = new AbortController()
 // 初始化
 onMounted(() => {
   const savedAlarms = localStorage.getItem('alarms')
@@ -567,6 +569,17 @@ onMounted(() => {
     alarms.value = JSON.parse(savedAlarms)
   }
 
+  window.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return
+    if (isDeleteConfirmActive.value) isDeleteConfirmActive.value = false
+    else if (isLabelModalActive.value) closeLabelModal()
+    else if (isRepeatModalActive.value) closeRepeatModal()
+    else if (isSnoozeModalActive.value) closeSnoozeModal()
+    else if (isDatePickerActive.value) closeDatePicker()
+    else if (isModalActive.value) closeModal()
+    else if (isTimezoneModalActive.value) closeTimezoneModal()
+    else closeAlarmContextMenu()
+  }, { signal:events.signal })
   checkPermission()
   startAlarmChecker()
   updateNextAlarmTip()  // 首次调用时会通过 _setTipInterval 自动设置刷新间隔
@@ -588,16 +601,17 @@ onMounted(() => {
         const alarm = alarms.value.find(a => a.id === alarmId)
         if (alarm && activeNotification.value?.alarm.id === alarmId) triggerSnooze(alarm)
       }
-    })
+    }, { signal:events.signal })
   }
 
 })
 
 onUnmounted(() => {
+  events.abort()
   if (checkInterval) clearInterval(checkInterval)
   if (tipInterval) clearInterval(tipInterval)
   if (clockInterval) clearInterval(clockInterval)
-  if (stopwatchInterval) cancelAnimationFrame(stopwatchInterval)
+  cancelAnimationFrame(stopwatchFrame)
   if (timerInterval) clearInterval(timerInterval)
   if (snoozeTimeoutId) clearTimeout(snoozeTimeoutId)
   clearAlarmLongPress()
@@ -1420,30 +1434,39 @@ const formatStopwatch = (ms: number) => {
   return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}.${centiseconds.toString().padStart(2, '0')}`
 }
 
+const elapsed = () => stopwatchAccumulated + Date.now() - stopwatchStartTime
 function tickStopwatch() {
-  if (currentTab.value === 'stopwatch') stopwatchTime.value = stopwatchAccumulated + Date.now() - stopwatchStartTime
-  stopwatchInterval = requestAnimationFrame(tickStopwatch)
+  if (!stopwatchRunning.value || currentTab.value !== 'stopwatch') return
+  const ms = elapsed()
+  if (Math.floor(ms / 1000) !== Math.floor(stopwatchTime.value / 1000)) stopwatchTime.value = ms
+  const digits = String(Math.floor(ms / 10) % 100).padStart(2, '0')
+  if (fraction.value && fraction.value.textContent !== digits) fraction.value.textContent = digits
+  stopwatchFrame = requestAnimationFrame(tickStopwatch)
 }
+watch(currentTab, () => {
+  cancelAnimationFrame(stopwatchFrame)
+  tickStopwatch()
+}, { flush:'post' })
 
 const toggleStopwatch = () => {
   if (stopwatchRunning.value) {
     // 停止
     stopwatchRunning.value = false
-    if (stopwatchInterval) cancelAnimationFrame(stopwatchInterval)
+    cancelAnimationFrame(stopwatchFrame)
     stopwatchAccumulated += Date.now() - stopwatchStartTime
     stopwatchTime.value = stopwatchAccumulated
   } else {
     // 启动
     stopwatchRunning.value = true
     stopwatchStartTime = Date.now()
-    stopwatchInterval = requestAnimationFrame(tickStopwatch)
+    tickStopwatch()
   }
 }
 
 const resetStopwatch = () => {
   if (stopwatchRunning.value) {
     // 计次
-    laps.value.unshift(stopwatchTime.value)
+    laps.value.unshift(elapsed())
   } else {
     // 重设
     stopwatchTime.value = 0

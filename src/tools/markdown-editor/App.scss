@@ -38,14 +38,14 @@
   height: 100%;
   overflow: hidden;
   color: var(--vscode-text);
-  background: #1e1e1e;
+  background: var(--vscode-editor-bg);
   font-family: "Segoe WPC", "Segoe UI", "Microsoft YaHei UI", sans-serif;
-  transition: background-color 180ms ease, color 180ms ease;
+
 }
 
 .titlebar {
   display: grid;
-  grid-template-columns: 180px minmax(0, 1fr) 180px;
+  grid-template-columns: 210px minmax(0, 1fr) 210px;
   align-items: center;
   padding: 0 16px;
   border-bottom: 1px solid var(--vscode-border);
@@ -157,7 +157,10 @@
   flex-direction: column;
   gap: 10px;
   padding: 10px 12px 12px;
-  overflow: auto;
+  flex:1;
+  min-height:0;
+  overflow-x:hidden;
+  overflow-y:auto;
 }
 
 .file-list {
@@ -182,8 +185,8 @@
 }
 
 .file-item:hover {
-  background: var(--vscode-hover-bg);
   transform: translateX(1px);
+  scale:1;
 }
 
 .file-item.is-active {
@@ -752,7 +755,7 @@
   border: 1px solid var(--vscode-border-strong);
   background: var(--vscode-panel-bg);
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
-  animation: menu-in 120ms ease-out;
+
 }
 
 .context-menu-item {
@@ -772,18 +775,6 @@
 
 .context-menu-item.danger {
   color: #e5534b;
-}
-
-@keyframes menu-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }
 
 .is-editor-focused .pane-editor,
@@ -832,7 +823,8 @@
 .files-toggle, .backdrop { display: none }
 .notice {
   position: fixed;
-  bottom: 44px;
+  top: 56px;
+  pointer-events:none;
   left: 50%;
   transform: translateX(-50%);
   z-index: 30;
@@ -849,18 +841,21 @@
   .vscode-shell { height: 100dvh }
   .titlebar { grid-template-columns: auto minmax(0, 1fr) auto; padding: 0 8px; gap: 8px }
   .titlebar button:not(.window-dot) { padding: 9px 10px }
-  .window-dot, .sidebar-splitter, .status-left span:first-child, .status-right span:first-child { display: none }
+  .window-dot, .sidebar-splitter, .status-left > span:first-child, .status-right > span:first-child { display: none }
   .files-toggle { display: block; order: 1 }
   .workbench { grid-template-columns: minmax(0, 1fr) }
-  .sidebar { display: none }
-  .sidebar.open, .backdrop {
+  .sidebar, .backdrop {
     display: flex;
     position: fixed;
     inset: 48px 0 0;
     z-index: 10;
   }
   .backdrop { width: 100%; border: none; background: #0008 }
-  .sidebar.open { width: min(315px, 83%); box-shadow: 5px 0 30px #0005 }
+  .sidebar {
+    width:min(315px,83%); translate:-100% 0; visibility:hidden;
+    transition:translate var(--move) var(--ease), visibility var(--move);
+  }
+  .sidebar.open { visibility:visible; translate:0 0; box-shadow:5px 0 30px #0005 }
   .sidebar-header { height: 52px }
   .sidebar-button { height: 38px; width: 38px }
   .file-item { height: 42px }
@@ -876,4 +871,44 @@
   .titlebar button:not(.window-dot) { padding-inline: 7px }
   .editor-area { grid-template-rows: 32px minmax(0, 1fr) }
   .editor-tabs { display: flex }
+}
+
+.vscode-shell.initializing { visibility:hidden }
+.file-move { transition:transform var(--move) var(--ease) }
+.file-enter-active,.file-leave-active { transition:opacity var(--hover),translate var(--move) var(--ease) }
+.file-enter-from,.file-leave-to { opacity:0; translate:0 -6px }
+.file-leave-active { position:absolute; width:100%; pointer-events:none }
+.file-item { min-width:0; flex-shrink:0 }
+.file-list { flex-shrink:0 }
+.sidebar-section,.preview-scroll-container { scrollbar-gutter:stable; scrollbar-width:thin }
+.titlebar .theme-toggle:not(.window-dot) { padding:0; background:none; width:28px; height:30px }
+@media(min-width:961px) {
+  .workbench { transition:grid-template-columns var(--move) var(--ease) }
+  body.resizing .workbench { transition:none }
+}
+@media(max-width:720px) {
+  .status-left,.status-right { gap:6px }
+}
+@media(max-width:480px) {
+  .titlebar { grid-template-columns:1fr auto; gap:4px }
+  .titlebar-actions,.window-controls { gap:3px }
+}
+@media(max-width:360px) {
+  .titlebar button:not(.window-dot) { padding-inline:4px }
+  .toolbox-link { padding-inline:3px; font-size:12px }
+}
+html[data-theme=light] .vscode-shell {
+  --vscode-titlebar:#f5f5f7; --vscode-side-bar:#f1f3f6; --vscode-editor-group:white;
+  --vscode-tab-active:white; --vscode-tab-inactive:#eee; --vscode-border:#dcdde1;
+  --vscode-border-strong:#c7cad0; --vscode-text:#242528; --vscode-text-muted:#515560;
+  --vscode-text-faint:#697281; --vscode-accent:#0877ec; --vscode-statusbar:#ebedf2;
+  --vscode-preview-bg:white; --vscode-preview-code:#f4f6f9; --vscode-editor-bg:white;
+  --vscode-hover-bg:#e0e3eb; --vscode-panel-bg:#f6f7f9;
+  --vscode-code-comment:#487840; --vscode-code-keyword:#812799; --vscode-code-string:#a84023;
+  --vscode-code-number:#126557; --vscode-code-function:#694100; --vscode-code-variable:#08589b;
+  .titlebar button:not(.save,.window-dot),.sidebar-button,.toolbox-link,.status-bar { color:var(--vscode-text) }
+  .titlebar button:not(.save,.window-dot):hover,.toolbox-link:hover,.sidebar-button:hover { background:#0001 }
+  .file-icon { color:#076bcc }
+  .rename-input { background:white }
+  :deep(.view-line .untyped-fence-line span) { color:var(--vscode-text)!important }
 }

@@ -1,16 +1,20 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html data-theme="dark" lang="zh-CN">
 
 <head>
+  <style>@view-transition { navigation:auto }</style>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Markdown 编辑预览器</title>
+  <script>try{if(localStorage.getItem('webui-theme')==='light')document.documentElement.dataset.theme='light'}catch{}</script>
+  <style>html{background:#1e1e1e}html[data-theme=light]{background:#f5f5f7}</style>
   <script type="module" crossorigin src="./index.js"></script>
   <link rel="stylesheet" crossorigin href="./index.css">
 </head>
 
 <body>
-  <div id="app"></div>
+  <div id="app"></div>
+  <div aria-hidden="true" class="boot markdown-editor"><i></i><i></i><i></i></div>
 </body>
 
 </html>
