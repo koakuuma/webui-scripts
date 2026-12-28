@@ -113,14 +113,15 @@ export const alphaRows: RowItem[][] = [
     { type: 'key', code: 'ShiftRight', label: 'Shift', width: 2.7, align: 'right' }
   ],
   [
-    { type: 'key', code: 'ControlLeft', label: 'Ctrl', width: 1.35, align: 'left' },
-    { type: 'key', code: 'MetaLeft', label: 'Win', width: 1.35, hint: 'Meta' },
-    { type: 'key', code: 'AltLeft', label: 'Alt', width: 1.35, hint: '左侧' },
-    { type: 'key', code: 'Space', label: 'Space', width: 6.2 },
-    { type: 'key', code: 'AltRight', label: 'Alt', width: 1.35, hint: '右侧' },
-    { type: 'key', code: 'MetaRight', label: 'Win', width: 1.35, hint: 'Meta' },
-    { type: 'key', code: 'ContextMenu', label: 'Menu', width: 1.35 },
-    { type: 'key', code: 'ControlRight', label: 'Ctrl', width: 1.35, align: 'right' }
+    { type: 'key', code: 'ControlLeft', label: 'Ctrl', width: 1.125, align: 'left' },
+    { type: 'key', code: 'Fn', label: 'Fn', width: 1.125, hint: '部分键盘会直接处理 Fn，浏览器可能检测不到。未亮起不代表按键故障。' },
+    { type: 'key', code: 'MetaLeft', label: 'Win', width: 1.125, hint: 'Meta' },
+    { type: 'key', code: 'AltLeft', label: 'Alt', width: 1.125, hint: '左侧' },
+    { type: 'key', code: 'Space', label: 'Space', width: 6 },
+    { type: 'key', code: 'AltRight', label: 'Alt', width: 1.125, hint: '右侧' },
+    { type: 'key', code: 'MetaRight', label: 'Win', width: 1.125, hint: 'Meta' },
+    { type: 'key', code: 'ContextMenu', label: 'Menu', width: 1.125 },
+    { type: 'key', code: 'ControlRight', label: 'Ctrl', width: 1.125, align: 'right' }
   ]
 ]
 
@@ -166,4 +167,4 @@ export const allKeys = [
   ...numpadKeys
 ]
 
-export const browserLimitedCodes = ['PrintScreen', 'MetaLeft', 'MetaRight', 'ContextMenu']
+export const browserLimitedCodes = ['Fn', 'PrintScreen', 'MetaLeft', 'MetaRight', 'ContextMenu']

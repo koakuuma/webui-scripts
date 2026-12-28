@@ -74,6 +74,7 @@
                       class="keycap"
                       :class="getKeyClasses(item.code, item.align, item.label, item.width)"
                       :style="getKeyStyle(item.width)"
+                      :data-tip="item.code === 'Fn' ? item.hint : undefined"
                     >
                       <div class="keycap-content">
                         <span v-if="item.secondaryLabel" class="keycap-secondary">{{ item.secondaryLabel }}</span>
@@ -286,9 +287,24 @@ const releaseKey = (code: string) => {
   keyStates[code].pressed = false
 }
 
+const flashKey = (code: string) => {
+  // Limit the white flash even when the OS consumes keyup (e.g. shortcuts).
+  clearTimeout(flashTimers.get(code))
+  flashTimers.set(code, window.setTimeout(() => releaseKey(code), 135))
+  keyStates[code].pressed = true
+  keyStates[code].tested = true
+}
+
+const getEventCode = (event: KeyboardEvent) => event.key === 'Fn' ? 'Fn' : event.code
+
 const handleKeydown = (event: KeyboardEvent) => {
   if (event.target instanceof HTMLAnchorElement && event.key === 'Enter') return
-  const { code } = event
+  const code = getEventCode(event)
+
+  // Fn may only be reported as a modifier on another key, including media keys.
+  if (!event.repeat && code !== 'Fn' && event.getModifierState('Fn')) {
+    flashKey('Fn')
+  }
 
   if (!(code in keyStates)) {
     return
@@ -298,16 +314,11 @@ const handleKeydown = (event: KeyboardEvent) => {
   if (event.repeat) return
   clearLongPressTimer(code)
   scheduleLongPress(code)
-  // Limit the white flash even when the OS consumes keyup (e.g. shortcuts).
-  clearTimeout(flashTimers.get(code))
-  flashTimers.set(code, window.setTimeout(() => releaseKey(code), 135))
-
-  keyStates[code].pressed = true
-  keyStates[code].tested = true
+  flashKey(code)
 }
 
 const handleKeyup = (event: KeyboardEvent) => {
-  const { code } = event
+  const code = getEventCode(event)
 
   if (!(code in keyStates)) {
     return
